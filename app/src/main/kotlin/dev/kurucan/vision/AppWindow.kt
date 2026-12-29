@@ -4,8 +4,11 @@ import android.graphics.SurfaceTexture
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.Surface
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /** A virtual display plus its 3D window. Texture work happens on the GL thread. */
 class AppWindow(val app: AppEntry, startWide: Boolean, private val shell: ShellClient) {
@@ -15,6 +18,8 @@ class AppWindow(val app: AppEntry, startWide: Boolean, private val shell: ShellC
     private val texture = SurfaceTexture(tex)
     val surface = Surface(texture)
     private val frameReady = AtomicBoolean()
+    /** Keep Binder input off the GL/render thread while preserving DOWN/MOVE/UP order. */
+    private val inputQueue: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "Vision-Input").apply { priority = Thread.MAX_PRIORITY } }
 
     @Volatile var displayId = -1
     @Volatile var closed = false
@@ -47,7 +52,19 @@ class AppWindow(val app: AppEntry, startWide: Boolean, private val shell: ShellC
         pixelW = w
         pixelH = h
         texture.setDefaultBufferSize(pixelW, pixelH)
-        shell.call { it.resizeDisplay(displayId, pixelW, pixelH, DPI) }
+        inputQueue.execute { shell.call { it.resizeDisplay(displayId, pixelW, pixelH, DPI) } }
+    }
+
+    /** Select a familiar screen shape while keeping approximately the same pixel area. */
+    fun setAspectRatio(ratio: Float) {
+        val area = pixelW.toFloat() * pixelH.toFloat()
+        val w = sqrt(area * ratio).toInt().coerceIn(MIN_PX, MAX_PX)
+        val h = (w / ratio).toInt().coerceIn(MIN_PX, MAX_PX)
+        if (w == pixelW && h == pixelH) return
+        pixelW = w
+        pixelH = h
+        texture.setDefaultBufferSize(pixelW, pixelH)
+        inputQueue.execute { shell.call { it.resizeDisplay(displayId, pixelW, pixelH, DPI) } }
     }
 
     /** Closest size within limits (meters). */
@@ -81,13 +98,13 @@ class AppWindow(val app: AppEntry, startWide: Boolean, private val shell: ShellC
         lastFlip = now
         pixelW = pixelH.also { pixelH = pixelW }
         texture.setDefaultBufferSize(pixelW, pixelH)
-        shell.call { it.resizeDisplay(displayId, pixelW, pixelH, DPI) }
+        inputQueue.execute { shell.call { it.resizeDisplay(displayId, pixelW, pixelH, DPI) } }
         return true
     }
 
     /** u,v: 0..1 inside the window, from the top-left corner. */
     fun touchDown(u: Float, v: Float, hand: Boolean) {
-        deadZone = if (hand) 44f else 26f
+        deadZone = if (hand) 20f else 12f
         downTime = SystemClock.uptimeMillis()
         startX = u * pixelW
         startY = v * pixelH
@@ -114,14 +131,20 @@ class AppWindow(val app: AppEntry, startWide: Boolean, private val shell: ShellC
     fun touchUp() = if (dragging) send(MotionEvent.ACTION_UP, lastX, lastY) else send(MotionEvent.ACTION_UP, startX, startY)
 
     private fun send(action: Int, x: Float, y: Float) {
-        shell.call { it.touch(displayId, action, x.coerceIn(0f, pixelW - 1f), y.coerceIn(0f, pixelH - 1f), downTime) }
+        val px = x.coerceIn(0f, pixelW - 1f)
+        val py = y.coerceIn(0f, pixelH - 1f)
+        val time = downTime
+        inputQueue.execute { shell.call { it.touch(displayId, action, px, py, time) } }
     }
 
     fun scroll(u: Float, v: Float, h: Float, amount: Float) {
-        shell.call { it.scroll(displayId, u * pixelW, v * pixelH, h, amount) }
+        val x = u * pixelW
+        val y = v * pixelH
+        inputQueue.execute { shell.call { it.scroll(displayId, x, y, h, amount) } }
     }
 
     fun releaseTexture() {
+        inputQueue.shutdown()
         surface.release()
         texture.release()
         Gl.delete(tex)
