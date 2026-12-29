@@ -15,7 +15,7 @@ vec2 equirect(vec3 d){ return vec2(atan(d.x, -d.z)/(2.0*PI)+0.5, asin(clamp(d.y,
     const val SKY_F = """#version 300 es
 precision highp float;
 in vec2 vP; out vec4 o;
-uniform sampler2D uEnv; uniform mat4 uHead; uniform vec4 uTan; uniform float uFade; uniform int uCamera; uniform vec2 uCamTan;
+uniform sampler2D uEnv; uniform mat4 uHead; uniform vec4 uTan; uniform float uFade, uTime; uniform int uCamera, uKind; uniform vec2 uCamTan;
 $EQUIRECT
 void main(){
   vec2 t = mix(uTan.xy, uTan.zw, vP*0.5+0.5);
@@ -32,7 +32,22 @@ void main(){
       for(float l=4.0;l<11.5;l+=1.5){ vec4 s = textureLod(uEnv, uv, l); c += (1.0-c.a)*s*min(1.0,0.35+s.a); }
       c.rgb = mix(vec3(0.16,0.165,0.18), c.rgb/max(c.a,0.004), smoothstep(0.0,0.05,c.a));
     }
-    o = vec4(c.rgb*uFade, 1.0);
+    if(uKind==3){
+      float star=pow(max(0.0,sin(d.x*913.0+d.y*317.0)*sin(d.z*719.0)),36.0);
+      float neb=0.5+0.5*sin(d.x*8.0+d.y*5.0+uTime*0.10)*sin(d.z*7.0-d.x*4.0-uTime*0.07);
+      c.rgb+=vec3(0.10,0.20,0.48)*neb*0.30+vec3(0.72,0.84,1.0)*star*(0.45+0.55*sin(uTime*2.0+d.x*20.0));
+    } else if(uKind==4){
+      float skyline=step(0.72,fract((atan(d.x,-d.z)+3.14159)*18.0))*step(d.y,-0.08);
+      float glow=0.5+0.5*sin(uTime*1.7+d.x*23.0);
+      c.rgb=mix(c.rgb,vec3(0.018,0.028,0.075)+vec3(0.12,0.32,0.62)*glow,skyline*0.8);
+      c.rgb+=vec3(0.08,0.42,0.75)*pow(max(0.0,1.0-abs(d.y+0.12)*8.0),5.0)*0.35;
+    } else if(uKind==5 && d.y<0.02){
+      float wave=sin(d.x*95.0+d.z*47.0+uTime*1.8)*sin(d.z*63.0-uTime*1.25);
+      float sparkle=pow(max(0.0,wave),7.0);
+      c.rgb=mix(c.rgb,vec3(0.02,0.48,0.56),0.12+0.12*wave);
+      c.rgb+=vec3(0.20,0.72,0.78)*sparkle*0.22;
+    }
+    o=vec4(c.rgb*uFade,1.0);
   }
 }"""
 
@@ -299,7 +314,10 @@ void main(){
   vec3 d;
   if(uThumb==1) d=normalize(vec3(vP.x*0.9,0.14-vP.y*0.62,-1.0));
   else { float az=vP.x*PI, el=vP.y*PI*0.5; d=vec3(sin(az)*cos(el),sin(el),-cos(az)*cos(el)); }
-  vec3 c = uKind==0?lake(d):uKind==1?moon(d):dunes(d);
+  vec3 c = uKind==0?lake(d):uKind==1?moon(d):uKind==2?dunes(d):
+    uKind==3?(vec3(0.004,0.006,0.025)+stars(d,0.985)*vec3(0.7,0.82,1.0)):
+    uKind==4?mix(vec3(0.012,0.018,0.055),vec3(0.10,0.23,0.42),max(d.y,0.0)):
+    uKind==5?mix(vec3(0.02,0.35,0.43),vec3(0.05,0.22,0.30),max(d.y,0.0)):lake(d);
   c = c/(1.0+max(c-0.85,0.0)); // soften highlights
   c += (hash(vec3(gl_FragCoord.xy,3.0))-0.5)/170.0; // break up color banding
   o = vec4(clamp(c*(uKind==1?1.0:0.86),0.0,1.0),1.0);
