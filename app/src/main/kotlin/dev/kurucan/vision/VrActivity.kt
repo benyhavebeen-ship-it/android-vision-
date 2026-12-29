@@ -22,6 +22,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.microedition.khronos.egl.EGLConfig
@@ -32,6 +33,15 @@ import kotlin.math.max
 import kotlin.math.tan
 
 class VrActivity : ComponentActivity(), GLSurfaceView.Renderer, Scene.Host {
+    private val panoramaPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            post { it.addCustomPanorama(uri) }
+        }
+    }
+
     private lateinit var view: GLSurfaceView
     private lateinit var prefs: Prefs
     private lateinit var head: HeadTracker
@@ -300,6 +310,10 @@ class VrActivity : ComponentActivity(), GLSurfaceView.Renderer, Scene.Host {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }.onFailure { post { it.toast("Couldn't open the app") } }
+    }
+
+    override fun pickPanorama() = runOnUiThread {
+        panoramaPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
     }
 
     override fun settingsChanged() {
