@@ -3,7 +3,7 @@
 import json, pathlib, subprocess, urllib.request
 ROOT = pathlib.Path("app/src/main/assets/environments")
 ROOT.mkdir(parents=True, exist_ok=True)
-ASSETS = ["kloppenheim_02_puresky","golden_bay","shanghai_bund","abandoned_factory_canteen_01","kloofendal_48d_partly_cloudy_puresky","urban_street_01","poly_haven_studio","studio_small_06","studio_small_04","ferndale_studio_01","modern_buildings","autumn_park","modern_bathroom","abandoned_bakery","abandoned_games_room_01","abandoned_greenhouse","abandoned_hall_01","misty_dawn","misty_pines","autumn_meadow"]
+ASSETS = ["kloppenheim_02_puresky","golden_bay","shanghai_bund","abandoned_factory_canteen_01","kloofendal_48d_partly_cloudy_puresky","urban_street_01","poly_haven_studio","studio_small_06","studio_small_04","ferndale_studio_01","modern_buildings","autumn_park","modern_bathroom","abandoned_bakery","abandoned_construction","abandoned_church","abandoned_factory_canteen_02","misty_dawn","misty_pines","autumn_meadow"]
 UA = "VisionVR/1.1 (https://github.com/benyhavebeen-ship-it/android-vision-; offline immersive environments)"
 def get_json(url):
     req=urllib.request.Request(url,headers={"User-Agent":UA})
