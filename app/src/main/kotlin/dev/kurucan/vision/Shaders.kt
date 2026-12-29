@@ -25,14 +25,21 @@ void main(){
     o = vec4(textureLod(uEnv, vec2(uv.x,1.0-uv.y), 0.0).rgb*e.x*e.y*uFade, 1.0);
   } else {
     vec3 d = normalize(mat3(uHead)*vec3(t,-1.0));
-    // Slow continuous motion for downloaded 360 panoramas; intentionally subtle for headset comfort.
+    // Keep photographed HDRIs world-locked (no artificial panorama spinning).
     vec2 envUv = equirect(d);
-    if(uKind!=6) envUv.x = fract(envUv.x + uTime*0.00065);
     vec4 c = textureLod(uEnv, envUv, 0.0);
-    if(uKind==0 || uKind==4){
-      float cloud = sin(d.x*17.0+d.z*9.0+uTime*0.10)*sin(d.z*23.0-d.x*6.0-uTime*0.065);
-      float horizon = smoothstep(-0.02,0.48,d.y)*(1.0-smoothstep(0.72,0.96,d.y));
-      c.rgb = mix(c.rgb,c.rgb*vec3(0.88,0.93,1.04)+vec3(0.045,0.055,0.075),max(cloud,0.0)*horizon*0.10);
+    // Gentle animated atmospheric detail on outdoor scenes; low amplitude avoids a fake, sliding-world effect.
+    if(uKind==0 || uKind==1 || uKind==2 || uKind==4 || uKind==5 || uKind==11 || uKind==12 || uKind==18 || uKind==19 || uKind==20){
+      float cloudA = sin(d.x*17.0+d.z*9.0+uTime*0.045)*sin(d.z*23.0-d.x*6.0-uTime*0.032);
+      float cloudB = sin(d.x*31.0-d.z*14.0-uTime*0.026)*sin(d.y*19.0+d.z*11.0+uTime*0.021);
+      float horizon = smoothstep(-0.02,0.24,d.y)*(1.0-smoothstep(0.62,0.92,d.y));
+      float atmosphere = max(cloudA*0.55+cloudB*0.45,0.0)*horizon;
+      c.rgb = mix(c.rgb,c.rgb*vec3(0.94,0.97,1.02)+vec3(0.012,0.018,0.026),atmosphere*0.075);
+    }
+    if(uKind==1 || uKind==2){
+      float glint = pow(max(0.0,sin(d.x*118.0+d.z*71.0+uTime*0.55)*sin(d.z*47.0-uTime*0.38)),12.0);
+      float waterBand = 1.0-smoothstep(0.015,0.28,abs(d.y+0.12));
+      c.rgb += vec3(0.035,0.065,0.085)*glint*waterBand;
     }
     if(uCamera==2 && c.a<0.99){
       // Not looked at yet: soft fill from surrounding colors (alpha = how much is known).
