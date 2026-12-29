@@ -30,6 +30,9 @@ class AppWindow(val app: AppEntry, startWide: Boolean, private val shell: ShellC
     /** Curvature of the rendered virtual display; 0 is flat, up to about 160 degrees. */
     var curvature = 0f
     var size = 1f
+    /** Visual-only resize; virtual-display resolution stays fixed so apps keep running. */
+    private var visualWidthScale = 1f
+    private var visualHeightScale = 1f
     var movedByUser = false
     /** Distance when placed (meters). */
     var distance = 2f
@@ -43,30 +46,23 @@ class AppWindow(val app: AppEntry, startWide: Boolean, private val shell: ShellC
     val wide get() = pixelW > pixelH
     /** Size shown while dragging the corner, until released (meters). */
     var preview: FloatArray? = null
-    val width get() = preview?.get(0) ?: (pixelW * METERS_PER_PX * size)
-    val height get() = preview?.get(1) ?: (pixelH * METERS_PER_PX * size)
+    val width get() = preview?.get(0) ?: (pixelW * METERS_PER_PX * size * visualWidthScale)
+    val height get() = preview?.get(1) ?: (pixelH * METERS_PER_PX * size * visualHeightScale)
 
-    /** Converts the requested size in meters to pixels; the app re-lays out for the new size. */
+    /** Resize the 3D panel only. Never resize the live VirtualDisplay: some apps crash or recreate their task. */
     fun resizeTo(widthM: Float, heightM: Float) {
-        val w = pixelsFor(widthM)
-        val h = pixelsFor(heightM)
-        if (w == pixelW && h == pixelH) return
-        pixelW = w
-        pixelH = h
-        texture.setDefaultBufferSize(pixelW, pixelH)
-        inputQueue.execute { shell.call { it.resizeDisplay(displayId, pixelW, pixelH, DPI) } }
+        val baseW = pixelW * METERS_PER_PX * size
+        val baseH = pixelH * METERS_PER_PX * size
+        visualWidthScale = (widthM / baseW).coerceIn(0.35f, 3f)
+        visualHeightScale = (heightM / baseH).coerceIn(0.35f, 3f)
     }
 
-    /** Select a familiar screen shape while keeping approximately the same pixel area. */
+    /** Change the visible panel ratio without reconfiguring the running Android display. */
     fun setAspectRatio(ratio: Float) {
-        val area = pixelW.toFloat() * pixelH.toFloat()
-        val w = sqrt(area * ratio).toInt().coerceIn(MIN_PX, MAX_PX)
-        val h = (w / ratio).toInt().coerceIn(MIN_PX, MAX_PX)
-        if (w == pixelW && h == pixelH) return
-        pixelW = w
-        pixelH = h
-        texture.setDefaultBufferSize(pixelW, pixelH)
-        inputQueue.execute { shell.call { it.resizeDisplay(displayId, pixelW, pixelH, DPI) } }
+        if (ratio <= 0f) return
+        val currentWidth = width
+        val baseH = pixelH * METERS_PER_PX * size
+        visualHeightScale = ((currentWidth / ratio) / baseH).coerceIn(0.35f, 3f)
     }
 
     /** Closest size within limits (meters). */
