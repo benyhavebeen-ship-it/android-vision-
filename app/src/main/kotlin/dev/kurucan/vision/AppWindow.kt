@@ -27,6 +27,8 @@ class AppWindow(val app: AppEntry, startWide: Boolean, private val shell: ShellC
     var hadContent = false
     var hasFrame = false
         private set
+    /** Curvature of the rendered virtual display; 0 is flat, up to about 160 degrees. */
+    var curvature = 0f
     var size = 1f
     var movedByUser = false
     /** Distance when placed (meters). */
