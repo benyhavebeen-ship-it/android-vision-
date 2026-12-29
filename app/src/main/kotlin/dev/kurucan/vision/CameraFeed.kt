@@ -238,8 +238,10 @@ class CameraFeed(
         )
         val gap = distance(4, 8) / distance(0, 9).coerceAtLeast(0.01f)
         lastHand = SystemClock.uptimeMillis()
-        val tips = FloatArray(10)
-        for ((i, joint) in TIPS.withIndex()) project(hand[joint].x(), hand[joint].y(), tips, i * 2)
+        val tips = FloatArray(42)
+        // Keep all 21 MediaPipe landmarks so the renderer can draw a lightweight
+        // translucent hand shell/outline, not just five fingertip dots.
+        for (joint in 0 until 21) project(hand[joint].x(), hand[joint].y(), tips, joint * 2)
         // Distance = real size / angular size; several palm edges together so it stays stable as the hand turns.
         var real = 0f
         var seen = 0f
