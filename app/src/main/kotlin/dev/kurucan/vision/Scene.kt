@@ -1248,6 +1248,32 @@ class Scene(
     private fun drawHandCover() {
         if (!handSeen || tips.size < 42) return
         val depth = if (environment.realWorld) 20f else handDepth.coerceIn(0.65f, 3.5f)
+        // Pinch contact highlight: a soft blue patch appears between thumb and index
+        // and deepens as the fingers close, matching the requested blue-darkening cue.
+        run {
+            val tx = tips[8]; val ty = tips[9]   // thumb tip
+            val ix = tips[16]; val iy = tips[17] // index tip
+            val cx = (tx + ix) * 0.5f
+            val cy = (ty + iy) * 0.5f
+            val gap = hypot(ix - tx, iy - ty) * depth
+            val amount = closeness.coerceIn(0f, 1f)
+            if (amount > 0.06f) {
+                toWorld(cx, cy, dir)
+                billboard(dir, depth)
+                glUniformMatrix4fv(quad["uModel"], 1, false, model, 0)
+                glUniform1i(quad["uMode"], Shaders.SOLID)
+                glUniform2f(quad["uSize"], (gap * 1.45f).coerceIn(depth * 0.018f, depth * 0.12f),
+                    (gap * 0.92f).coerceIn(depth * 0.014f, depth * 0.075f))
+                glUniform1f(quad["uRadius"], gap * 0.42f)
+                // Outer blue bloom, then a darker blue contact core.
+                glUniform4f(quad["uColor"], 0.02f, 0.32f, 1.0f, 0.16f + amount * 0.28f)
+                drawUnit()
+                glUniform2f(quad["uSize"], (gap * 0.78f).coerceIn(depth * 0.012f, depth * 0.075f),
+                    (gap * 0.52f).coerceIn(depth * 0.010f, depth * 0.05f))
+                glUniform4f(quad["uColor"], 0.005f, 0.10f, 0.52f, amount * 0.72f)
+                drawUnit()
+            }
+        }
         val edges = intArrayOf(
             0,1, 1,2, 2,3, 3,4,
             0,5, 5,6, 6,7, 7,8,
