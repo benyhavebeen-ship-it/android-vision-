@@ -155,6 +155,7 @@ class Environment(private val context: Context, private val drawQuad: () -> Unit
     /** Generates one tile of the environment; true when all are done. */
     private fun generate(kind: Int): Boolean {
         if (kind == CUSTOM) return loadCustomPanorama() != 0
+        if (kind == CUSTOM) return loadCustomPanorama() != 0
         if (photoTexture(kind) != 0) return true
         if (panoKind == kind) return true
         if (genKind != kind) {
@@ -373,6 +374,7 @@ class Environment(private val context: Context, private val drawQuad: () -> Unit
 
     companion object {
         const val CAMERA = 3
+        const val CUSTOM = 100
         /** Poco F5 main camera: 6.49 x 4.87 mm sensor, 4.68 mm focal length. */
         const val CAM_TAN_X = 0.694f
         const val CAM_TAN_Y = 0.521f
