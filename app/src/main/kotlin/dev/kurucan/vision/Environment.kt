@@ -92,9 +92,11 @@ class Environment(private val context: Context, private val drawQuad: () -> Unit
     private val immersionCenter = floatArrayOf(0f, 0f, -1f)
     /** Cinema: the surroundings dim (0..1). */
     var dim = 0f
+    /** User-controlled ambient dimming, separate from cinema-mode dimming. */
+    var userDim = 0f
     private var dimNow = 0f
     private val blendPainter = runCatching { Program(Shaders.SCREEN_V, Shaders.BLEND_F) }.getOrNull()
-    private val shade get() = fade * (1f - 0.8f * dimNow)
+    private val shade get() = fade * (1f - 0.8f * maxOf(dimNow, userDim.coerceIn(0f, 1f)))
 
     /** The blend opens around [yaw] (degrees), the gaze direction. */
     fun immersionToward(yaw: Float) {
