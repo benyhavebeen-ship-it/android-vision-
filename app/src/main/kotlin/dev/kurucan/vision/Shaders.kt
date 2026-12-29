@@ -27,6 +27,8 @@ void main(){
     vec3 d = normalize(mat3(uHead)*vec3(t,-1.0));
     // Keep photographed HDRIs world-locked (no artificial panorama spinning).
     vec2 envUv = equirect(d);
+    // Android bitmap uploads use a top-left origin; flip latitude to keep HDRI panoramas upright.
+    envUv.y = 1.0 - envUv.y;
     vec4 c = textureLod(uEnv, envUv, 0.0);
     // Gentle animated atmospheric detail on outdoor scenes; low amplitude avoids a fake, sliding-world effect.
     if(uKind==0 || uKind==1 || uKind==2 || uKind==4 || uKind==5 || uKind==11 || uKind==12 || uKind==18 || uKind==19 || uKind==20){
@@ -195,7 +197,7 @@ ${if (external) "#extension GL_OES_EGL_image_external_essl3 : require" else ""}
 precision highp float;
 in vec2 vP; in vec2 vUv; in vec3 vW; out vec4 o;
 uniform int uMode; uniform vec2 uSize; uniform float uRadius, uAlpha, uHover, uParam, uPad, uFade;
-uniform vec4 uColor; uniform vec2 uHit; uniform mat4 uTexM;
+uniform vec4 uColor; uniform vec2 uHit; uniform mat4 uTexM; uniform float uScreenDim;
 uniform ${if (external) "samplerExternalOES" else "sampler2D"} uTex;
 uniform sampler2D uEnv; uniform int uCamera; uniform vec2 uCamTan; uniform mat4 uHeadInv;
 $EQUIRECT
@@ -231,7 +233,7 @@ void main(){
     float a = atan(vP.x,vP.y)/(2.0*PI); a = a<0.0?a+1.0:a;
     o = vec4(uColor.rgb, ring*(a<uParam?1.0:0.22)*uColor.a*uAlpha); return;
   }
-  if(uMode==$IMAGE){ vec4 t=image(vUv); ${if (external) "" else "if(t.a>0.001) t.rgb/=t.a;"} c = t*uColor; }
+  if(uMode==$IMAGE){ vec4 t=image(vUv); ${if (external) "" else "if(t.a>0.001) t.rgb/=t.a;"} c = t*uColor; c.rgb *= 1.0-uScreenDim; }
   if(uMode==$GLASS){
     vec3 g = blurred(vW)*uFade; float l = dot(g,vec3(0.3,0.59,0.11));
     g = mix(vec3(l),g,1.25)*0.72 + 0.085;
