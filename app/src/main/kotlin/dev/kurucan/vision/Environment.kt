@@ -50,6 +50,7 @@ class Environment(private val drawQuad: () -> Unit) {
     private var roomPano: Target? = null
     private var roomFrames = 0
     private var paintTick = 0
+    private var animationTime = 0f
     private var genTick = 0
     private val live = FloatArray(16)
     private val lens = FloatArray(4)
@@ -80,6 +81,7 @@ class Environment(private val drawQuad: () -> Unit) {
 
     /** Spreads heavy generation across frames: doesn't stall or overheat the GPU. */
     fun update(dt: Float) {
+        animationTime = (animationTime + dt).rem(10000f)
         if (shown != wanted) {
             fade = (fade - dt * 3f).coerceAtLeast(0f)
             if (fade > 0f) return
@@ -280,6 +282,8 @@ class Environment(private val drawQuad: () -> Unit) {
         glUniformMatrix4fv(sky["uHead"], 1, false, head, 0)
         glUniform4fv(sky["uTan"], 1, tan, 0)
         glUniform1f(sky["uFade"], shade)
+        glUniform1f(sky["uTime"], animationTime)
+        glUniform1i(sky["uKind"], shown)
         glUniform1i(sky["uCamera"], if (isCamera) 1 else if (realWorld) 2 else 0)
         glUniform2f(sky["uCamTan"], CAM_TAN_X, CAM_TAN_Y)
         drawQuad()
