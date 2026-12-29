@@ -111,6 +111,30 @@ void main(){
   vec4 w = uModel*vec4(vP,0.0,1.0); vW = w.xyz-uEye; gl_Position = uViewProj*w;
 }"""
 
+    /** Subdivided cylindrical surface for genuinely curved virtual screens. */
+    const val CURVED_V = """#version 300 es
+out vec2 vP; out vec2 vUv; out vec3 vW;
+uniform mat4 uModel, uViewProj; uniform vec2 uSize; uniform float uPad, uCurve; uniform vec3 uEye;
+const int NX=48; const int NY=16;
+void main(){
+  int cell=gl_VertexID/6; int corner=gl_VertexID-cell*6;
+  int ix=cell%NX; int iy=cell/NX;
+  int cx=(corner==1||corner==2||corner==4)?1:0;
+  int cy=(corner==2||corner==4||corner==5)?1:0;
+  if(corner==3){cx=0;cy=1;}
+  if(corner==4){cx=1;cy=0;}
+  if(corner==5){cx=0;cy=1;}
+  float fx=(float(ix)+float(cx))/float(NX);
+  float fy=(float(iy)+float(cy))/float(NY);
+  vP=vec2((fx-0.5)*(uSize.x+2.0*uPad),(fy-0.5)*(uSize.y+2.0*uPad));
+  vUv=vP/uSize+0.5;
+  float theta=(vP.x/uSize.x)*uCurve;
+  float radius=uSize.x/max(uCurve,0.001);
+  vec3 curved=vec3(sin(theta)*radius,vP.y,-radius*(1.0-cos(theta)));
+  vec4 w=uModel*vec4(curved,1.0); vW=w.xyz-uEye;
+  gl_Position=uViewProj*w;
+}"""
+
     const val SOLID = 0
     const val IMAGE = 1
     const val GLASS = 2
