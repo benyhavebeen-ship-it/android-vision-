@@ -20,8 +20,8 @@ import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
-import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
-import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
+import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizer
+import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizerResult
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.hypot
@@ -51,7 +51,7 @@ class CameraFeed(
         private set
 
     // Worker thread only.
-    private var landmarker: HandLandmarker? = null
+    private var gestureRecognizer: GestureRecognizer? = null
     private var small: Bitmap? = null
     private var lastDetect = 0L
     @Volatile private var lastHand = 0L
@@ -91,8 +91,8 @@ class CameraFeed(
     fun close() {
         provider?.unbindAll()
         worker.execute {
-            landmarker?.close()
-            landmarker = null
+            gestureRecognizer?.close()
+            gestureRecognizer = null
         }
         worker.shutdown()
     }
@@ -212,8 +212,8 @@ class CameraFeed(
                 Canvas(it).drawBitmap(source, null, Rect(0, 0, DETECT_W, DETECT_H), paint)
             }
         try {
-            val detector = landmarker ?: create().also { landmarker = it }
-            handle(detector.detectForVideo(BitmapImageBuilder(target).build(), now), project)
+            val detector = gestureRecognizer ?: create().also { gestureRecognizer = it }
+            handle(detector.recognizeForVideo(BitmapImageBuilder(target).build(), now), project)
         } catch (e: Exception) {
             Log.e("Vision", "hand tracking", e)
             handsFailed = true
@@ -223,7 +223,7 @@ class CameraFeed(
 
     private var lastPalm = 0f
 
-    private fun handle(result: HandLandmarkerResult, project: (Float, Float, FloatArray, Int) -> Unit) {
+    private fun handle(result: GestureRecognizerResult, project: (Float, Float, FloatArray, Int) -> Unit) {
         statFrames++
         val hand = result.landmarks().firstOrNull()
         val world = result.worldLandmarks().firstOrNull()
@@ -275,11 +275,11 @@ class CameraFeed(
         statHands = 0
     }
 
-    private fun create(): HandLandmarker {
-        fun build(delegate: Delegate) = HandLandmarker.createFromOptions(
+    private fun create(): GestureRecognizer {
+        fun build(delegate: Delegate) = GestureRecognizer.createFromOptions(
             activity.applicationContext,
-            HandLandmarker.HandLandmarkerOptions.builder()
-                .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").setDelegate(delegate).build())
+            GestureRecognizer.GestureRecognizerOptions.builder()
+                .setBaseOptions(BaseOptions.builder().setModelAssetPath("gesture_recognizer.task").setDelegate(delegate).build())
                 .setRunningMode(RunningMode.VIDEO)
                 .setNumHands(1)
                 .setMinHandDetectionConfidence(0.4f)
