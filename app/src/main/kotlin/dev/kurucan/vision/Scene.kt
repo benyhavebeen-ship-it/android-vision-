@@ -870,8 +870,10 @@ class Scene(
             tips[i] += stepX
             tips[i + 1] += stepY
         }
-        handNow[0] = (tips[0] + tips[2]) / 2
-        handNow[1] = (tips[1] + tips[3]) / 2
+        // MediaPipe landmarks: thumb tip = 4, index tip = 8.
+        // The pointer follows the midpoint between those two fingertips, as in the reference gesture.
+        handNow[0] = (tips[8] + tips[16]) * 0.5f
+        handNow[1] = (tips[9] + tips[17]) * 0.5f
         val now = SystemClock.uptimeMillis()
         if (!handPressed) {
             if (closeness < 0.55f) {
@@ -1250,9 +1252,10 @@ class Scene(
         val depth = if (environment.realWorld) 20f else handDepth.coerceIn(0.65f, 3.5f)
         // Pinch contact highlight: a soft blue patch appears between thumb and index
         // and deepens as the fingers close, matching the requested blue-darkening cue.
+        val dir = FloatArray(3)
         run {
-            val tx = tips[8]; val ty = tips[9]   // thumb tip
-            val ix = tips[16]; val iy = tips[17] // index tip
+            val tx = tips[8]; val ty = tips[9]   // thumb tip (landmark 4)
+            val ix = tips[16]; val iy = tips[17] // index tip (landmark 8)
             val cx = (tx + ix) * 0.5f
             val cy = (ty + iy) * 0.5f
             val gap = hypot(ix - tx, iy - ty) * depth
@@ -1287,7 +1290,6 @@ class Scene(
         glUniform1f(quad["uHover"], 0f)
         glUniform1f(quad["uAlpha"], 1f)
         glUniform1i(quad["uMode"], Shaders.SOLID)
-        val dir = FloatArray(3)
         for (i in edges.indices step 2) {
             val a = edges[i] * 2
             val b = edges[i + 1] * 2
