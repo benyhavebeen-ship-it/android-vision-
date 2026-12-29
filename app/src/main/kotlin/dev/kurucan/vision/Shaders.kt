@@ -46,6 +46,27 @@ void main(){
       float sparkle=pow(max(0.0,wave),7.0);
       c.rgb=mix(c.rgb,vec3(0.02,0.48,0.56),0.12+0.12*wave);
       c.rgb+=vec3(0.20,0.72,0.78)*sparkle*0.22;
+    } else if(uKind==6) {
+      // Stylized anime study room: warm walls, a rainy night window and a desk silhouette.
+      vec2 q=d.xy/max(-d.z,0.18);
+      float front=step(0.0,-d.z);
+      vec3 room=mix(vec3(0.10,0.075,0.13),vec3(0.42,0.29,0.31),smoothstep(-0.25,0.65,d.y));
+      float windowBox=(1.0-smoothstep(0.72,0.78,abs(q.x)))*(1.0-smoothstep(0.18,0.24,abs(q.y-0.43)));
+      vec3 night=mix(vec3(0.025,0.045,0.12),vec3(0.16,0.24,0.39),smoothstep(0.05,0.9,q.y));
+      float city=step(0.70,fract(q.x*13.0+0.5))*step(-0.55,q.y)*step(q.y,0.18);
+      night+=city*vec3(0.95,0.55,0.22)*(0.45+0.25*sin(uTime*1.4+q.x*19.0));
+      float rain=step(0.91,fract(q.x*41.0+q.y*17.0-uTime*0.65));
+      night+=rain*vec3(0.22,0.48,0.78)*0.45;
+      room=mix(room,night,windowBox*front);
+      float frame=windowBox*(1.0-smoothstep(0.025,0.045,min(abs(abs(q.x)-0.72),abs(abs(q.y-0.43)-0.19))));
+      room=mix(room,vec3(0.18,0.11,0.10),frame*front);
+      float desk=1.0-smoothstep(-0.30,-0.22,d.y);
+      room=mix(room,vec3(0.19,0.085,0.055),desk);
+      float lamp=exp(-length(q-vec2(-0.48,-0.12))*18.0)*front;
+      room+=vec3(1.0,0.55,0.19)*lamp*0.18;
+      float shelf=step(0.78,abs(q.x))*step(-0.55,q.y)*step(q.y,0.52)*front;
+      room=mix(room,vec3(0.16,0.075,0.055),shelf*0.7);
+      c.rgb=mix(c.rgb,room,0.98);
     }
     o=vec4(c.rgb*uFade,1.0);
   }
