@@ -77,7 +77,7 @@ class Scene(
     private var pageAnim = 0f
     private var pageCount = 1
     private var statusText = ""
-    private val thumbnails = IntArray(3)
+    private val thumbnails = IntArray(6)
 
     private val windows = ArrayList<AppWindow>()
     private var focused: AppWindow? = null
@@ -244,12 +244,12 @@ class Scene(
     }
 
     private fun buildEnvironments() {
-        val names = listOf("Lake", "Moon", "Dunes", "Real world")
-        for (i in 0..3) {
+        val names = listOf("بحيرة", "القمر", "الكثبان", "مجرة متحركة", "مدينة مستقبلية", "محيط استوائي", "العالم الحقيقي")
+        for (i in names.indices) {
             val x = if (i % 2 == 0) -0.33f else 0.33f
-            val y = if (i < 2) 0.27f else -0.22f
-            val card = if (i < 3) Element(x, y, 0.6f, 0.375f, Shaders.IMAGE).apply { tex = thumbnails[i] }
-            else Element(x, y, 0.6f, 0.375f, Shaders.GLASS).apply { color = floatArrayOf(0f, 0f, 0f, 0f) }
+            val y = 0.34f - (i / 2) * 0.36f
+            val card = if (i < 6) Element(x, y, 0.6f, 0.30f, Shaders.IMAGE).apply { tex = thumbnails[i] }
+            else Element(x, y, 0.6f, 0.30f, Shaders.GLASS).apply { color = floatArrayOf(0f, 0f, 0f, 0f) }
             card.radius = 0.06f
             card.lift = 0.05f
             card.onClick = {
@@ -261,7 +261,7 @@ class Scene(
             }
             home.add(card)
             val selected = prefs.environment == i
-            label(home, if (selected) "● ${names[i]}" else names[i], x, y - 0.125f, 0.045f, 650).apply { z = 0.01f; lift = 0.05f }
+            label(home, if (selected) "● ${names[i]}" else names[i], x, y - 0.115f, 0.034f, 650).apply { z = 0.01f; lift = 0.05f }
         }
         if (prefs.environment != Environment.CAMERA) return
         // Gradually turns the real world into the selected landscape.
