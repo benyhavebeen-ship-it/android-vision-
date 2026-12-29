@@ -820,7 +820,7 @@ class Scene(
             val dx = tipTarget[i] - tips[i]
             val dy = tipTarget[i + 1] - tips[i + 1]
             // Damp jitter when slow, don't lag when fast.
-            val k = 1f - exp(-dt * (18f + 180f * hypot(dx, dy)))
+            val k = 1f - exp(-dt * (28f + 260f * hypot(dx, dy)))
             tips[i] += dx * k
             tips[i + 1] += dy * k
         }
@@ -1123,7 +1123,7 @@ class Scene(
         environment.draw(head, tan, viewProj, eye)
         Matrix.transposeM(headInv, 0, head, 0)
         glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
-        for (program in arrayOf(quad, quadExternal)) {
+        for (program in arrayOf(quad, quadExternal, curvedExternal)) {
             program.use()
             glUniformMatrix4fv(program["uViewProj"], 1, false, viewProj, 0)
             glUniformMatrix4fv(program["uHeadInv"], 1, false, headInv, 0)
