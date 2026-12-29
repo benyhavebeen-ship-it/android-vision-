@@ -862,11 +862,14 @@ class Scene(
             val dx = tipTarget[i] - tips[i]
             val dy = tipTarget[i + 1] - tips[i + 1]
             // Adaptive low-pass filter: stable when the hand is still, responsive during a quick move.
-            val speed = hypot(dx, dy) / dt.coerceAtLeast(0.001f)
-            val cutoff = 8.5f + 0.075f * speed.coerceAtMost(220f)
-            val k = 1f - exp(-dt * cutoff)
-            val stepX = if (kotlin.math.abs(dx) < 0.0012f) 0f else dx * k
-            val stepY = if (kotlin.math.abs(dy) < 0.0012f) 0f else dy * k
+            val frameDt = dt.coerceIn(1f / 120f, 1f / 20f)
+            val speed = hypot(dx, dy) / frameDt
+            // Stronger damping for tiny tracking noise, with a faster cutoff as the hand moves.
+            // This keeps the cursor calm at rest without making quick gestures feel delayed.
+            val cutoff = 10.5f + 0.12f * speed.coerceAtMost(260f)
+            val k = 1f - exp(-frameDt * cutoff)
+            val stepX = if (kotlin.math.abs(dx) < 0.00045f) 0f else dx * k
+            val stepY = if (kotlin.math.abs(dy) < 0.00045f) 0f else dy * k
             tips[i] += stepX
             tips[i + 1] += stepY
         }
@@ -913,7 +916,10 @@ class Scene(
             handDepth = depth
             handShift.fill(0f)
         }
-        handDepth += (depth - handDepth) * 0.25f
+        // Smooth depth changes separately so small landmark noise does not make windows wobble.
+        val depthDelta = kotlin.math.abs(depth - handDepth)
+        val depthEase = if (depthDelta > 0.12f) 0.38f else 0.18f
+        handDepth += (depth - handDepth) * depthEase
     }
 
     fun handGone() {
