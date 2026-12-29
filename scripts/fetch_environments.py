@@ -20,7 +20,7 @@ for asset in ASSETS:
             block=r.read(1024*1024)
             if not block: break
             f.write(block)
-    subprocess.run(["magick",str(hdr),"-resize","2048x1024!","-colorspace","sRGB","-quality","88",str(out)],check=True)
+    subprocess.run(["convert",str(hdr),"-resize","2048x1024!","-colorspace","sRGB","-quality","88",str(out)],check=True)
     hdr.unlink()
     if out.stat().st_size<50_000: raise RuntimeError(f"Bad panorama: {asset}")
     print("Prepared",asset,out.stat().st_size)
