@@ -475,6 +475,21 @@ class Scene(
         label(p, win.app.label, 0f, -0.14f, 0.045f, 600, 12f)
         p.add(Element(0f, 0f, w, h, Shaders.IMAGE).apply { radius = 0.055f; tex = win.tex; window = win; alpha = 0f; z = 0.001f })
 
+        // Quick aspect-ratio presets; the corner handle below remains available for free-form sizing.
+        val ratioY = h / 2 + 0.13f
+        label(p, "نسبة الشاشة", -w / 2 + 0.05f, ratioY, 0.032f, 600, 8f, align = -1f).z = 0.01f
+        val ratios = listOf(Triple("16:9", 16f / 9f, -0.20f), Triple("21:9", 21f / 9f, -0.04f), Triple("4:3", 4f / 3f, 0.12f), Triple("1:1", 1f, 0.28f))
+        ratios.forEach { (name, ratio, x) ->
+            val selected = kotlin.math.abs(win.pixelW.toFloat() / win.pixelH - ratio) < 0.08f
+            p.add(Element(x, ratioY, 0.145f, 0.085f, Shaders.SOLID).apply {
+                radius = 0.035f
+                color = floatArrayOf(1f, 1f, 1f, if (selected) 0.34f else 0.12f)
+                hitPad = 0.015f
+                onClick = { win.setAspectRatio(ratio); buildWindow(win) }
+            })
+            label(p, name, x, ratioY, 0.032f, 650, 7f).z = 0.02f
+        }
+
         val y = -h / 2 - 0.15f
         button(p, Glyph.NEAR, 0.475f, y, 0.115f, glass = true) { push(win, 1 / 1.4f) }
         button(p, Glyph.FAR, 0.61f, y, 0.115f, glass = true) { push(win, 1.4f) }
@@ -788,7 +803,7 @@ class Scene(
             val dx = tipTarget[i] - tips[i]
             val dy = tipTarget[i + 1] - tips[i + 1]
             // Damp jitter when slow, don't lag when fast.
-            val k = 1f - exp(-dt * (9f + 130f * hypot(dx, dy)))
+            val k = 1f - exp(-dt * (18f + 180f * hypot(dx, dy)))
             tips[i] += dx * k
             tips[i + 1] += dy * k
         }
