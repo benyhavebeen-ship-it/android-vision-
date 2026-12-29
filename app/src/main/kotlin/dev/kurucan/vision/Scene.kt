@@ -262,33 +262,55 @@ class Scene(
     }
 
     private fun buildEnvironments() {
-        // Keep the camera passthrough out of the panorama asset index (kind 3 is reserved for CAMERA).
-        val kinds = listOf(0, 1, 2, 4, 5, 6, Environment.CAMERA)
-        val names = listOf("سماء صافية", "شاطئ ذهبي", "مدينة ليلية", "سماء غائمة", "شارع حضري", "غرفة مذاكرة أنمي", "العالم الحقيقي")
-        for (i in names.indices) {
-            val kind = kinds[i]
-            val x = if (i % 2 == 0) -0.33f else 0.33f
-            val y = 0.34f - (i / 2) * 0.36f
-            val card = if (kind in 0..5 && kind != Environment.CAMERA)
-                Element(x, y, 0.6f, 0.30f, Shaders.IMAGE).apply { tex = thumbnails[kind] }
-            else Element(x, y, 0.6f, 0.30f, Shaders.GLASS).apply { color = floatArrayOf(0f, 0f, 0f, 0f) }
-            card.radius = 0.06f
-            card.lift = 0.05f
+        // 20 selectable panoramas: six original scenes, the anime room, and fourteen new real HDRIs.
+        val entries = listOf(
+            0 to "جبال وسماء صافية", 1 to "شاطئ ذهبي", 2 to "شنغهاي ليلاً",
+            4 to "سماء غائمة", 5 to "شارع حضري", 6 to "غرفة مذاكرة أنمي",
+            7 to "مكتب منزلي واقعي", 8 to "استوديو بإضاءة ناعمة", 9 to "استوديو سينمائي",
+            10 to "غرفة تصوير احترافية", 11 to "مدينة حديثة", 12 to "حديقة الخريف",
+            13 to "غابة مطيرة", 14 to "فينيسيا عند الشروق", 15 to "غابة عند الغروب",
+            16 to "شاطئ صخري", 17 to "سهول ليلية", 18 to "منطقة صناعية",
+            19 to "مزرعة مهجورة", 20 to "غرفة فارغة واقعية"
+        )
+        entries.forEachIndexed { i, (kind, name) ->
+            val col = i % 4
+            val row = i / 4
+            val x = (col - 1.5f) * 0.34f
+            val y = 0.42f - row * 0.205f
+            val card = Element(x, y, 0.31f, 0.155f, Shaders.IMAGE).apply {
+                tex = thumbnails.getOrNull(kind) ?: 0
+                if (kind >= 7) tex = environment.thumbnail(kind)
+                radius = 0.035f
+                lift = 0.05f
+            }
             card.onClick = {
                 prefs.environment = kind
                 environment.select(kind)
-                if (kind != Environment.CAMERA) { immersion = 0; environment.immersion = 0f }
+                immersion = 0
+                environment.immersion = 0f
                 host.settingsChanged()
                 buildHome()
             }
             home.add(card)
-            val selected = prefs.environment == kind
-            label(home, if (selected) "● ${names[i]}" else names[i], x, y - 0.115f, 0.034f, 650).apply { z = 0.01f; lift = 0.05f }
+            label(home, if (prefs.environment == kind) "● $name" else name, x, y - 0.086f, 0.024f, 600)
+                .apply { z = 0.01f; lift = 0.05f }
         }
-        home.add(Element(0f, -0.69f, 1.18f, 0.105f, Shaders.GLASS).apply {
-            radius = 0.052f
+        // Live camera passthrough remains a separate choice, not mixed into the HDRI numbering.
+        home.add(Element(-0.37f, -0.63f, 0.48f, 0.09f, Shaders.GLASS).apply {
+            radius = 0.045f
             color = floatArrayOf(0f, 0f, 0f, 0f)
-            hitPad = 0.025f
+            onClick = {
+                prefs.environment = Environment.CAMERA
+                environment.select(Environment.CAMERA)
+                host.settingsChanged()
+                buildHome()
+            }
+        })
+        label(home, "العالم الحقيقي", -0.37f, -0.63f, 0.029f, 650).z = 0.01f
+        home.add(Element(0.37f, -0.63f, 0.68f, 0.09f, Shaders.GLASS).apply {
+            radius = 0.045f
+            color = floatArrayOf(0f, 0f, 0f, 0f)
+            hitPad = 0.02f
             onClick = {
                 if (environment.hasCustomPanorama()) {
                     prefs.environment = Environment.CUSTOM
@@ -300,37 +322,8 @@ class Scene(
             }
             onLong = { host.pickPanorama() }
         })
-        label(home, if (environment.hasCustomPanorama()) "بانورامتي • اضغط للاستخدام أو مطولاً للتغيير" else "＋ إضافة بانوراما 360° من الملفات", 0f, -0.69f, 0.031f, 600, 15f).z = 0.01f
-        if (prefs.environment != Environment.CAMERA) return
-        // Gradually turns the real world into the selected landscape.
-        val y = -0.56f
-        home.add(Element(0f, y, 1.26f, 0.14f, Shaders.GLASS).apply { radius = 0.07f; color = floatArrayOf(0f, 0f, 0f, 0f) })
-        label(home, "Blend", -0.57f, y, 0.042f, 600, align = -1f).z = 0.005f
-        for ((k, name) in listOf("Lake", "Moon", "Dunes").withIndex()) {
-            val x = -0.2f + k * 0.17f
-            home.add(Element(x, y, 0.15f, 0.085f, Shaders.SOLID).apply {
-                radius = 0.0425f
-                color = floatArrayOf(1f, 1f, 1f, if (prefs.blendKind == k) 0.32f else 0.1f)
-                hitPad = 0.01f
-                onClick = {
-                    prefs.blendKind = k
-                    environment.immersionKind = k
-                    if (immersion == 0) setImmersion(50)
-                    buildHome()
-                }
-            })
-            label(home, name, x, y, 0.036f, 600).z = 0.008f
-        }
-        for ((glyph, x, d) in listOf(Triple(Glyph.MINUS, 0.3f, -25), Triple(Glyph.PLUS, 0.55f, 25))) {
-            home.add(Element(x, y, 0.095f, 0.095f, Shaders.SOLID).apply {
-                radius = 0.0475f
-                color = floatArrayOf(1f, 1f, 1f, 0.14f)
-                hitPad = 0.012f
-                onClick = { setImmersion(immersion + d); buildHome() }
-            })
-            home.add(Element(x, y, 0.048f, 0.048f, Shaders.IMAGE).apply { tex = text.glyph(glyph).id; z = 0.008f })
-        }
-        label(home, "$immersion%", 0.425f, y, 0.04f, 650).z = 0.005f
+        label(home, if (environment.hasCustomPanorama()) "بانورامتي" else "＋ إضافة بانوراما 360°", 0.37f, -0.63f, 0.027f, 600).z = 0.01f
+        label(home, "20 بيئة واقعية • Poly Haven CC0 • تعمل دون إنترنت", 0f, -0.75f, 0.022f, 500)
     }
 
     /** How much of the real world turns into the landscape; when raised from 0 it starts from the current gaze direction. */
