@@ -5,6 +5,8 @@ import android.opengl.Matrix
 class Element(var x: Float, var y: Float, var w: Float, var h: Float, val mode: Int) {
     var z = 0f
     var radius = 0f
+    /** Total horizontal arc angle in radians for a curved display surface. */
+    var curve = 0f
     var tex = 0
     /** Front layer of the icon. */
     var front = 0
