@@ -103,6 +103,7 @@ class Scene(
     private var grabDistance = 2f
     private var pressYaw = 0f
     private var pressPitch = 0f
+    private var homeDragStartPitch = 0f
     /** Head position in the room. */
     private val eye = FloatArray(3)
     // Hand: the target arrives from the camera at ~30/s; the pointer eases toward it every frame.
@@ -970,6 +971,7 @@ class Scene(
         }
         pressYaw = rayYaw()
         pressPitch = rayPitch()
+        if (h?.panel === home) homeDragStartPitch = home.targetPitch
         grabYaw = rayYaw()
         grabPitch = rayPitch()
         if (e?.grab == true) {
@@ -1014,11 +1016,21 @@ class Scene(
                 place(w, rayYaw() + grabYaw, (rayPitch() + grabPitch).coerceIn(-60f, 60f), grabDistance * factor)
                 if (room.active || factor != 1f) showDistance(w)
             }
-            p.panel === home && tab == Tab.APPS -> {
-                val moved = angle(rayYaw() - grabYaw)
-                if (!swiped && !longFired && abs(moved) > if (handPressed) 10f else 6f) {
+            p.panel === home -> {
+                // Pinch and drag vertically to reposition the home panel; horizontal motion still changes app pages.
+                val vertical = rayPitch() - pressPitch
+                if (handPressed && abs(vertical) > 3f) {
+                    val target = (homeDragStartPitch + vertical * 0.8f).coerceIn(-38f, 38f)
+                    home.targetPitch = target
+                    tabs.targetPitch = target
+                    status.targetPitch = target
                     swiped = true
-                    goTo(page + if (moved > 0) 1 else -1)
+                } else if (tab == Tab.APPS) {
+                    val moved = angle(rayYaw() - grabYaw)
+                    if (!swiped && !longFired && abs(moved) > if (handPressed) 10f else 6f) {
+                        swiped = true
+                        goTo(page + if (moved > 0) 1 else -1)
+                    }
                 }
             }
         }
