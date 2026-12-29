@@ -1,6 +1,7 @@
 package dev.kurucan.vision
 
 import android.content.Context
+import android.net.Uri
 import android.opengl.GLES11Ext
 import android.opengl.GLES30.*
 import android.opengl.Matrix
@@ -39,6 +40,7 @@ class Scene(
         /** Retries if the shell service hasn't started. */
         fun reconnect()
         fun volume(step: Int): String
+        fun pickPanorama()
         fun exit()
     }
 
@@ -243,6 +245,20 @@ class Scene(
         buildHome()
     }
 
+    fun addCustomPanorama(uri: Uri): Boolean {
+        if (!environment.setCustomPanorama(uri)) {
+            toast("اختر صورة بانورامية 360 بنسبة 2:1 ودقة 1024×512 على الأقل")
+            return false
+        }
+        prefs.environment = Environment.CUSTOM
+        environment.select(Environment.CUSTOM)
+        immersion = 0
+        environment.immersion = 0f
+        buildHome()
+        toast("تمت إضافة البانوراما وحفظها للاستخدام دون إنترنت")
+        return true
+    }
+
     private fun buildEnvironments() {
         val names = listOf("سماء صافية", "شاطئ ذهبي", "مدينة ليلية", "قاعة داخلية", "سماء غائمة", "شارع حضري", "العالم الحقيقي")
         for (i in names.indices) {
@@ -263,7 +279,22 @@ class Scene(
             val selected = prefs.environment == i
             label(home, if (selected) "● ${names[i]}" else names[i], x, y - 0.115f, 0.034f, 650).apply { z = 0.01f; lift = 0.05f }
         }
-        label(home, "صور بانورامية حقيقية • Powered by Poly Haven", 0f, -0.69f, 0.027f, 500, 12f).z = 0.005f
+        home.add(Element(0f, -0.69f, 1.18f, 0.105f, Shaders.GLASS).apply {
+            radius = 0.052f
+            color = floatArrayOf(0f, 0f, 0f, 0f)
+            hitPad = 0.025f
+            onClick = {
+                if (environment.hasCustomPanorama()) {
+                    prefs.environment = Environment.CUSTOM
+                    environment.select(Environment.CUSTOM)
+                    immersion = 0
+                    environment.immersion = 0f
+                    buildHome()
+                } else host.pickPanorama()
+            }
+            onLong = { host.pickPanorama() }
+        })
+        label(home, if (environment.hasCustomPanorama()) "بانورامتي • اضغط للاستخدام أو مطولاً للتغيير" else "＋ إضافة بانوراما 360° من الملفات", 0f, -0.69f, 0.031f, 600, 15f).z = 0.01f
         if (prefs.environment != Environment.CAMERA) return
         // Gradually turns the real world into the selected landscape.
         val y = -0.56f
