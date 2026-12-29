@@ -260,24 +260,27 @@ class Scene(
     }
 
     private fun buildEnvironments() {
-        val names = listOf("سماء صافية", "شاطئ ذهبي", "مدينة ليلية", "قاعة داخلية", "سماء غائمة", "شارع حضري", "غرفة مذاكرة أنمي", "العالم الحقيقي")
+        // Keep the camera passthrough out of the panorama asset index (kind 3 is reserved for CAMERA).
+        val kinds = listOf(0, 1, 2, 4, 5, 6, Environment.CAMERA)
+        val names = listOf("سماء صافية", "شاطئ ذهبي", "مدينة ليلية", "سماء غائمة", "شارع حضري", "غرفة مذاكرة أنمي", "العالم الحقيقي")
         for (i in names.indices) {
+            val kind = kinds[i]
             val x = if (i % 2 == 0) -0.33f else 0.33f
             val y = 0.34f - (i / 2) * 0.36f
-            val card = if (i < 6) Element(x, y, 0.6f, 0.30f, Shaders.IMAGE).apply { tex = thumbnails[i] }
+            val card = if (kind in 0..5 && kind != Environment.CAMERA)
+                Element(x, y, 0.6f, 0.30f, Shaders.IMAGE).apply { tex = thumbnails[kind] }
             else Element(x, y, 0.6f, 0.30f, Shaders.GLASS).apply { color = floatArrayOf(0f, 0f, 0f, 0f) }
             card.radius = 0.06f
             card.lift = 0.05f
             card.onClick = {
-                val selectedKind = if (i == 7) Environment.CAMERA else i
-                prefs.environment = selectedKind
-                environment.select(selectedKind)
-                if (selectedKind != Environment.CAMERA) { immersion = 0; environment.immersion = 0f }
+                prefs.environment = kind
+                environment.select(kind)
+                if (kind != Environment.CAMERA) { immersion = 0; environment.immersion = 0f }
                 host.settingsChanged()
                 buildHome()
             }
             home.add(card)
-            val selected = prefs.environment == i
+            val selected = prefs.environment == kind
             label(home, if (selected) "● ${names[i]}" else names[i], x, y - 0.115f, 0.034f, 650).apply { z = 0.01f; lift = 0.05f }
         }
         home.add(Element(0f, -0.69f, 1.18f, 0.105f, Shaders.GLASS).apply {
