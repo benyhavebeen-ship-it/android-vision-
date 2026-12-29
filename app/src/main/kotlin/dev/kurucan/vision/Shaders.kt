@@ -25,7 +25,15 @@ void main(){
     o = vec4(textureLod(uEnv, vec2(uv.x,1.0-uv.y), 0.0).rgb*e.x*e.y*uFade, 1.0);
   } else {
     vec3 d = normalize(mat3(uHead)*vec3(t,-1.0));
-    vec4 c = textureLod(uEnv, equirect(d), 0.0);
+    // Slow continuous motion for downloaded 360 panoramas; intentionally subtle for headset comfort.
+    vec2 envUv = equirect(d);
+    if(uKind!=6) envUv.x = fract(envUv.x + uTime*0.00065);
+    vec4 c = textureLod(uEnv, envUv, 0.0);
+    if(uKind==0 || uKind==4){
+      float cloud = sin(d.x*17.0+d.z*9.0+uTime*0.10)*sin(d.z*23.0-d.x*6.0-uTime*0.065);
+      float horizon = smoothstep(-0.02,0.48,d.y)*(1.0-smoothstep(0.72,0.96,d.y));
+      c.rgb = mix(c.rgb,c.rgb*vec3(0.88,0.93,1.04)+vec3(0.045,0.055,0.075),max(cloud,0.0)*horizon*0.10);
+    }
     if(uCamera==2 && c.a<0.99){
       // Not looked at yet: soft fill from surrounding colors (alpha = how much is known).
       vec2 uv = equirect(d);
