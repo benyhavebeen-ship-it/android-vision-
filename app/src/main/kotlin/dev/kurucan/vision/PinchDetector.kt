@@ -60,10 +60,11 @@ class PinchDetector(private val sink: Sink) {
     }
 
     private companion object {
-        // Slightly wider hysteresis prevents rapid press/release flicker near the threshold.
-        const val PINCH_GAP = 0.29f
-        const val RELEASE_GAP = 0.49f
+        // Engage while the fingertips are still slightly apart. Keep the pinch held
+        // through small tracking fluctuations and release only after a clear separation.
+        const val PINCH_GAP = 0.36f
+        const val RELEASE_GAP = 0.58f
         const val PRESS_FRAMES = 2
-        const val RELEASE_FRAMES = 2
+        const val RELEASE_FRAMES = 3
     }
 }
