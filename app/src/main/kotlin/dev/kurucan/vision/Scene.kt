@@ -338,7 +338,7 @@ class Scene(
     }
 
     private fun buildSettings() {
-        val rows = 12
+        val rows = 11
         val rowH = 0.118f
         val w = 1.36f
         home.add(Element(0f, 0f, w, rows * rowH + 0.08f, Shaders.GLASS).apply { radius = 0.09f; color = floatArrayOf(0f, 0f, 0f, 0f) })
@@ -377,7 +377,6 @@ class Scene(
         toggle("Hand tracking (pinch)", prefs.hands) { prefs.hands = it }
         toggle("Pointer follows my hand", prefs.handPointer) { prefs.handPointer = it }
         toggle("VR headset view", prefs.stereo) { prefs.stereo = it }
-        toggle("Wrist menu (turn your palm toward you)", prefs.wristMenu) { prefs.wristMenu = it }
         toggle("Record demo video (flat, 1080p)", prefs.demo) { prefs.demo = it }
         stepper("Volume", host.volume(0)) { host.volume(it) }
         stepper("تعتيم المحيط", "${prefs.environmentDim}%") { prefs.environmentDim += it * 10; environment.userDim = prefs.environmentDim / 100f }
@@ -862,11 +861,14 @@ class Scene(
         for (i in 0 until 10 step 2) {
             val dx = tipTarget[i] - tips[i]
             val dy = tipTarget[i + 1] - tips[i + 1]
-            // Damp jitter when slow, don't lag when fast.
-            // Faster convergence for a responsive cursor while retaining a small amount of jitter filtering.
-            val k = 1f - exp(-dt * (42f + 320f * hypot(dx, dy)))
-            tips[i] += dx * k
-            tips[i + 1] += dy * k
+            // Adaptive low-pass filter: stable when the hand is still, responsive during a quick move.
+            val speed = hypot(dx, dy) / dt.coerceAtLeast(0.001f)
+            val cutoff = 8.5f + 0.075f * speed.coerceAtMost(220f)
+            val k = 1f - exp(-dt * cutoff)
+            val stepX = if (kotlin.math.abs(dx) < 0.0012f) 0f else dx * k
+            val stepY = if (kotlin.math.abs(dy) < 0.0012f) 0f else dy * k
+            tips[i] += stepX
+            tips[i + 1] += stepY
         }
         handNow[0] = (tips[0] + tips[2]) / 2
         handNow[1] = (tips[1] + tips[3]) / 2
@@ -880,7 +882,7 @@ class Scene(
             handShift[0] *= fade
             handShift[1] *= fade
         }
-        headGaze = stereo && !prefs.handPointer
+        headGaze = false // Hand pointer is always authoritative; pinch and drag use the same cursor.
         aimHand()
     }
 
@@ -1266,7 +1268,7 @@ class Scene(
             glUniform1f(quad["uParam"], ring)
             drawUnit()
         }
-        if (handSeen) drawFingertips(t)
+        // Keep one clean pointer; fingertip markers are intentionally disabled.
     }
 
     private fun billboard(dir: FloatArray, t: Float) {
