@@ -861,7 +861,8 @@ class Scene(
             val dx = tipTarget[i] - tips[i]
             val dy = tipTarget[i + 1] - tips[i + 1]
             // Damp jitter when slow, don't lag when fast.
-            val k = 1f - exp(-dt * (28f + 260f * hypot(dx, dy)))
+            // Faster convergence for a responsive cursor while retaining a small amount of jitter filtering.
+            val k = 1f - exp(-dt * (42f + 320f * hypot(dx, dy)))
             tips[i] += dx * k
             tips[i + 1] += dy * k
         }
@@ -1012,8 +1013,8 @@ class Scene(
             p.panel === home -> {
                 // Pinch and drag vertically to reposition the home panel; horizontal motion still changes app pages.
                 val vertical = rayPitch() - pressPitch
-                if (handPressed && abs(vertical) > 3f) {
-                    val target = (homeDragStartPitch + vertical * 0.8f).coerceIn(-38f, 38f)
+                if (handPressed && abs(vertical) > 2.2f) {
+                    val target = (homeDragStartPitch + vertical * 1.15f).coerceIn(-42f, 42f)
                     home.targetPitch = target
                     tabs.targetPitch = target
                     status.targetPitch = target
@@ -1115,7 +1116,7 @@ class Scene(
 
     fun update(dt: Float) {
         val now = SystemClock.uptimeMillis()
-        val ease = 1f - exp(-dt * 9f)
+        val ease = 1f - exp(-dt * 14f)
         environment.update(dt)
         refreshStatus()
         if (toast.visible && now > toastUntil) toast.visible = false
