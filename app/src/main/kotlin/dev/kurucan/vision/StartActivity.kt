@@ -33,7 +33,7 @@ class StartActivity : ComponentActivity() {
     private val roomPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) {
             prefs.room = false
-            Toast.makeText(this, "The room can't be scanned without camera permission", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "لا يمكن مسح الغرفة دون إذن الكاميرا", Toast.LENGTH_SHORT).show()
         }
         launch(pendingStereo)
     }
@@ -43,7 +43,7 @@ class StartActivity : ComponentActivity() {
     private val permission = Shizuku.OnRequestPermissionResultListener { _, _ -> runOnUiThread(::render) }
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         prefs.hands = granted
-        if (!granted) Toast.makeText(this, "Hand tracking doesn't work without camera permission", Toast.LENGTH_SHORT).show()
+        if (!granted) Toast.makeText(this, "لن يعمل تتبع اليد دون إذن الكاميرا", Toast.LENGTH_SHORT).show()
         render()
     }
 
@@ -51,7 +51,7 @@ class StartActivity : ComponentActivity() {
         super.onCreate(state)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         prefs = Prefs(this)
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
         setContentView(ScrollView(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF26324A.toInt(), 0xFF54506B.toInt(), 0xFF8C6A6C.toInt()))
             isFillViewport = true
@@ -82,26 +82,26 @@ class StartActivity : ComponentActivity() {
     private fun render() {
         list.removeAllViews()
         list.addView(label("Vision", 38f, 700))
-        list.addView(label("Put your phone in a headset and your apps open all around you.", 16f, 400, 0.75f).apply { setPadding(0, dp(6), 0, dp(24)) })
+        list.addView(label("ضع هاتفك داخل نظارة الواقع الافتراضي وستظهر تطبيقاتك حولك.", 16f, 400, 0.75f).apply { setPadding(0, dp(6), 0, dp(24)) })
 
         card {
             val state = ShellClient.state(this@StartActivity)
-            addView(label("App windows", 18f, 650))
+            addView(label("نوافذ التطبيقات", 18f, 650))
             val (message, action) = when (state) {
-                ShellClient.State.NOT_INSTALLED -> "Opening apps inside VR requires the free Shizuku app. No root needed." to "Install Shizuku"
-                ShellClient.State.NOT_RUNNING -> "Shizuku is installed but not running. Open it and complete “Start via Wireless debugging”. You need to repeat this after every reboot." to "Open Shizuku"
-                ShellClient.State.NO_PERMISSION -> "Shizuku is running. Last step: grant this app permission." to "Grant permission"
-                ShellClient.State.READY -> "Ready. Your apps will open as windows inside VR." to null
+                ShellClient.State.NOT_INSTALLED -> "يتطلب تشغيل التطبيقات داخل الواقع الافتراضي تطبيق Shizuku المجاني. لا يحتاج إلى صلاحيات الروت." to "تثبيت Shizuku"
+                ShellClient.State.NOT_RUNNING -> "تم تثبيت Shizuku لكنه غير مُشغّل. افتحه وأكمل «البدء عبر تصحيح الأخطاء اللاسلكي». كرر ذلك بعد كل إعادة تشغيل." to "فتح Shizuku"
+                ShellClient.State.NO_PERMISSION -> "Shizuku يعمل. الخطوة الأخيرة: امنح هذا التطبيق الإذن." to "منح الإذن"
+                ShellClient.State.READY -> "جاهز. ستُفتح تطبيقاتك كنوافذ داخل الواقع الافتراضي." to null
             }
             addView(label(message, 15f, 400, 0.8f).apply { setPadding(0, dp(6), 0, 0) })
             if (action != null) addView(button(action, false) { resolve(state) }, params(top = 14))
         }
 
         card {
-            addView(label("How do you want to select?", 18f, 650))
-            addView(label("The volume-up key, a Bluetooth controller, a mouse and the headset button always work.", 15f, 400, 0.8f).apply { setPadding(0, dp(6), 0, dp(6)) })
-            addView(toggle("Gaze to select", prefs.dwell) { prefs.dwell = it })
-            addView(toggle("Hand tracking (keep the rear camera uncovered)", prefs.hands) {
+            addView(label("كيف تريد التحديد؟", 18f, 650))
+            addView(label("يمكنك دائماً استخدام زر رفع الصوت أو وحدة تحكم Bluetooth أو الفأرة أو زر النظارة.", 15f, 400, 0.8f).apply { setPadding(0, dp(6), 0, dp(6)) })
+            addView(toggle("التحديد بالنظر", prefs.dwell) { prefs.dwell = it })
+            addView(toggle("تتبع اليد (اترك الكاميرا الخلفية مكشوفة)", prefs.hands) {
                 if (it && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
                     cameraPermission.launch(Manifest.permission.CAMERA)
                 else prefs.hands = it
@@ -109,24 +109,24 @@ class StartActivity : ComponentActivity() {
         }
 
         card {
-            addView(label("Room", 18f, 650))
-            addView(label("The room is scanned on entry so you can pin windows to walls or push them far away. Camera images never leave the phone.", 15f, 400, 0.8f).apply { setPadding(0, dp(6), 0, dp(6)) })
-            addView(toggle("Scan the room on entry", prefs.room) { prefs.room = it })
+            addView(label("الغرفة", 18f, 650))
+            addView(label("يتم مسح الغرفة عند الدخول لتثبيت النوافذ على الجدران أو إبعادها. لا تغادر صور الكاميرا الهاتف.", 15f, 400, 0.8f).apply { setPadding(0, dp(6), 0, dp(6)) })
+            addView(toggle("امسح الغرفة عند الدخول", prefs.room) { prefs.room = it })
         }
 
         card {
-            addView(label("Demo video", 18f, 650))
+            addView(label("فيديو تجريبي", 18f, 650))
             addView(label(
                 "When on, the headset view is recorded as a flat, sharp 1080p video for the whole VR session (no audio). " +
                     "It is saved to Movies/Vision in your gallery when you leave VR. The phone runs a little warmer while recording.",
                 15f, 400, 0.8f,
             ).apply { setPadding(0, dp(6), 0, dp(6)) })
-            addView(toggle("Record demo video", prefs.demo) { prefs.demo = it })
+            addView(toggle("تسجيل فيديو تجريبي", prefs.demo) { prefs.demo = it })
         }
 
-        list.addView(button("Start VR", true) { enter(true) }, params(top = 10))
-        list.addView(button("Try without a headset", false) { enter(false) }, params(top = 10))
-        list.addView(label("To exit, select the exit icon on the left or use the back gesture on the home view.", 13f, 400, 0.7f).apply {
+        list.addView(button("ابدأ الواقع الافتراضي", true) { enter(true) }, params(top = 10))
+        list.addView(button("جرّب دون نظارة", false) { enter(false) }, params(top = 10))
+        list.addView(label("للخروج، اختر أيقونة الخروج على اليسار أو استخدم إيماءة الرجوع في الشاشة الرئيسية.", 13f, 400, 0.7f).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(16), 0, 0)
         })
@@ -157,7 +157,7 @@ class StartActivity : ComponentActivity() {
                 ShellClient.State.READY -> Unit
             }
         }
-        if (opened.isFailure) Toast.makeText(this, "Couldn't open Shizuku", Toast.LENGTH_SHORT).show()
+        if (opened.isFailure) Toast.makeText(this, "تعذر فتح Shizuku", Toast.LENGTH_SHORT).show()
     }
 
     private fun card(build: LinearLayout.() -> Unit) {
@@ -176,6 +176,7 @@ class StartActivity : ComponentActivity() {
 
     private fun label(value: String, size: Float, weight: Int, alpha: Float = 1f) = TextView(this).apply {
         text = value
+        textDirection = View.TEXT_DIRECTION_FIRST_STRONG_RTL
         textSize = size
         typeface = resources.getFont(R.font.inter)
         fontVariationSettings = "'wght' $weight"
