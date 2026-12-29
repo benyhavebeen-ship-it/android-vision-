@@ -20,8 +20,8 @@ class Prefs(context: Context) {
     var wristMenu by bool("wristMenu", true)
     /** When on, a flat (undistorted) demo video is recorded during the VR session. */
     var demo by bool("demo", false)
-    /** Virtual app-window brightness reduction, 0..80 percent. */
-    var screenDim by int("screenDim", 0, 0..80)
+    /** Dims the surrounding environment, not the app windows (0..100 percent). */
+    var environmentDim by int("environmentDim", 0, 0..100)
     /** Virtual environment blended into the real world (0 Lake, 1 Moon, 2 Dunes). */
     var blendKind by int("blendKind", 0, 0..2)
     var ipdMm by int("ipd", 63, 54..74)
