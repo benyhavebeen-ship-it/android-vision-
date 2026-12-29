@@ -17,7 +17,7 @@ class Prefs(context: Context) {
     var handPointer by bool("handPointer", true)
     var environment by int("environment", 0, 0..100)
     /** Small menu that opens when the palm faces the user. */
-    var wristMenu by bool("wristMenu", true)
+    var wristMenu by bool("wristMenu", false)
     /** When on, a flat (undistorted) demo video is recorded during the VR session. */
     var demo by bool("demo", false)
     /** Dims the surrounding environment, not the app windows (0..100 percent). */
