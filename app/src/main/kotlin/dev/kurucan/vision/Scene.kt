@@ -1179,7 +1179,7 @@ class Scene(
         } else if (e.tex != 0) {
             Gl.bind(1, e.tex)
         }
-        if (curved) glDrawArrays(GLES20.GL_TRIANGLES, 0, 48 * 16 * 6) else drawUnit()
+        if (curved) glDrawArrays(GL_TRIANGLES, 0, 48 * 16 * 6) else drawUnit()
         if (e.front != 0) {
             place(panel.matrix, e.x, e.y, e.z + 0.004f + e.lift * e.hover, scale * (1f + 0.05f * e.hover))
             glUniformMatrix4fv(program["uModel"], 1, false, model, 0)
