@@ -46,6 +46,7 @@ class Scene(
 
     private val quad = Program(Shaders.QUAD_V, Shaders.quadF(false))
     private val quadExternal = Program(Shaders.QUAD_V, Shaders.quadF(true))
+    private val curvedExternal = Program(Shaders.CURVED_V, Shaders.quadF(true))
     private val unit = Gl.buffer(floatArrayOf(-.5f, -.5f, .5f, -.5f, -.5f, .5f, .5f, .5f))
     val environment = Environment(::drawUnit)
     private val text = TextPainter(context)
@@ -473,7 +474,22 @@ class Scene(
         p.add(Element(0f, 0f, w, h, Shaders.GLASS).apply { radius = 0.055f; color = floatArrayOf(0f, 0f, 0f, 0f) })
         p.add(Element(0f, 0.04f, 0.22f, 0.22f, Shaders.IMAGE).apply { radius = 0.11f; tex = win.app.backTex; front = win.app.frontTex })
         label(p, win.app.label, 0f, -0.14f, 0.045f, 600, 12f)
-        p.add(Element(0f, 0f, w, h, Shaders.IMAGE).apply { radius = 0.055f; tex = win.tex; window = win; alpha = 0f; z = 0.001f })
+        p.add(Element(0f, 0f, w, h, Shaders.IMAGE).apply { radius = 0.055f; tex = win.tex; window = win; curve = win.curvature; alpha = 0f; z = 0.001f })
+
+        // Curvature presets control the actual cylindrical geometry of the display.
+        val curveY = h / 2 + 0.28f
+        label(p, "انحناء الشاشة", -w / 2 + 0.05f, curveY, 0.032f, 600, 8f, align = -1f).z = 0.01f
+        val curves = listOf(Triple("مسطحة", 0f, -0.30f), Triple("خفيف", 0.55f, -0.15f), Triple("متوسط", 1.1f, 0f), Triple("قوي", 1.75f, 0.15f), Triple("محيطي", 2.65f, 0.30f))
+        curves.forEach { (name, angle, x) ->
+            val selected = kotlin.math.abs(win.curvature - angle) < 0.08f
+            p.add(Element(x, curveY, 0.14f, 0.085f, Shaders.SOLID).apply {
+                radius = 0.035f
+                color = floatArrayOf(1f, 1f, 1f, if (selected) 0.38f else 0.12f)
+                hitPad = 0.015f
+                onClick = { win.curvature = angle; buildWindow(win) }
+            })
+            label(p, name, x, curveY, 0.027f, 650, 6f).z = 0.02f
+        }
 
         // Quick aspect-ratio presets; the corner handle below remains available for free-form sizing.
         val ratioY = h / 2 + 0.13f
@@ -1140,7 +1156,8 @@ class Scene(
     private fun drawElement(panel: Panel, e: Element) {
         val alpha = e.alpha * panel.alpha
         if (alpha < 0.01f) return
-        val program = if (e.window != null) quadExternal else quad
+        val curved = e.window != null && e.curve > 0.001f
+        val program = if (curved) curvedExternal else if (e.window != null) quadExternal else quad
         program.use()
         val scale = 1f - e.press * 0.05f
         place(panel.matrix, e.x, e.y, e.z + e.lift * e.hover * 0.6f, scale)
@@ -1149,6 +1166,7 @@ class Scene(
         glUniform2f(program["uSize"], e.w, e.h)
         glUniform1f(program["uPad"], if (e.mode == Shaders.SHADOW) 0.14f else 0.006f)
         glUniform1f(program["uRadius"], e.radius)
+        if (curved) glUniform1f(program["uCurve"], e.curve)
         glUniform1f(program["uAlpha"], alpha)
         glUniform1f(program["uHover"], e.hover)
         glUniform4fv(program["uColor"], 1, e.color, 0)
@@ -1160,7 +1178,7 @@ class Scene(
         } else if (e.tex != 0) {
             Gl.bind(1, e.tex)
         }
-        drawUnit()
+        if (curved) glDrawArrays(GLES20.GL_TRIANGLES, 0, 48 * 16 * 6) else drawUnit()
         if (e.front != 0) {
             place(panel.matrix, e.x, e.y, e.z + 0.004f + e.lift * e.hover, scale * (1f + 0.05f * e.hover))
             glUniformMatrix4fv(program["uModel"], 1, false, model, 0)
