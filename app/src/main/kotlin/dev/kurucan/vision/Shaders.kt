@@ -121,9 +121,6 @@ void main(){
   int ix=cell%NX; int iy=cell/NX;
   int cx=(corner==1||corner==2||corner==4)?1:0;
   int cy=(corner==2||corner==4||corner==5)?1:0;
-  if(corner==3){cx=0;cy=1;}
-  if(corner==4){cx=1;cy=0;}
-  if(corner==5){cx=0;cy=1;}
   float fx=(float(ix)+float(cx))/float(NX);
   float fy=(float(iy)+float(cy))/float(NY);
   vP=vec2((fx-0.5)*(uSize.x+2.0*uPad),(fy-0.5)*(uSize.y+2.0*uPad));
