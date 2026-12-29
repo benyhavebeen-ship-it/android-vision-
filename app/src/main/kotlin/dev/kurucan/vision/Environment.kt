@@ -56,7 +56,7 @@ class Environment(private val context: Context, private val drawQuad: () -> Unit
         "kloofendal_48d_partly_cloudy_puresky", "urban_street_01", null,
         "poly_haven_studio", "studio_small_06", "studio_small_04", "ferndale_studio_01",
         "modern_buildings", "autumn_park", "modern_bathroom", "abandoned_bakery",
-        "abandoned_games_room_01", "abandoned_greenhouse", "abandoned_hall_01", "misty_dawn",
+        "abandoned_construction", "abandoned_church", "abandoned_factory_canteen_02", "misty_dawn",
         "misty_pines", "autumn_meadow"
     )
     private fun photoTexture(kind: Int): Int {
