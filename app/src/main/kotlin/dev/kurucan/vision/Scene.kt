@@ -111,8 +111,8 @@ class Scene(
     private var handFresh = false
     private var handPressed = false
     private var closeness = 0f
-    private val tipTarget = FloatArray(10)
-    private val tips = FloatArray(10)
+    private val tipTarget = FloatArray(42)
+    private val tips = FloatArray(42)
     private val handNow = FloatArray(2)
     private val handPressAt = FloatArray(2)
     /** Where the user aimed before the fingers started closing; the click goes there. */
@@ -649,7 +649,7 @@ class Scene(
         // Slightly above the fingertips, in the direction of the hand.
         var x = 0f
         var top = -9f
-        for (i in 0 until 10 step 2) { x += tipTarget[i] / 5; top = maxOf(top, tipTarget[i + 1]) }
+        for (i in 0 until 42 step 2) { x += tipTarget[i] / 21; top = maxOf(top, tipTarget[i + 1]) }
         val dir = FloatArray(3)
         toWorld(x, top + 0.12f, dir)
         wrist.yaw = deg(atan2(-dir[0], -dir[2])); wrist.targetYaw = wrist.yaw
@@ -858,7 +858,7 @@ class Scene(
             tipTarget.copyInto(tips)
             handFresh = false
         }
-        for (i in 0 until 10 step 2) {
+        for (i in 0 until 42 step 2) {
             val dx = tipTarget[i] - tips[i]
             val dy = tipTarget[i + 1] - tips[i + 1]
             // Adaptive low-pass filter: stable when the hand is still, responsive during a quick move.
@@ -1187,6 +1187,7 @@ class Scene(
         if (wallAlpha > 0.02f) drawWalls(viewProj)
         Gl.bind(0, environment.texture)
         for (panel in panels().asReversed()) for (e in panel.elements) drawElement(panel, e)
+        drawHandCover()
         drawPointer()
     }
 
@@ -1235,6 +1236,58 @@ class Scene(
             glUniformMatrix4fv(program["uModel"], 1, false, model, 0)
             glUniform1f(program["uHover"], 0f)
             Gl.bind(1, e.front)
+            drawUnit()
+        }
+    }
+
+    /**
+     * Lightweight blue translucent hand cover built from all 21 MediaPipe landmarks.
+     * It is rendered in the same camera direction as the tracked hand, so it follows
+     * the real hand without introducing a second interaction surface.
+     */
+    private fun drawHandCover() {
+        if (!handSeen || tips.size < 42) return
+        val depth = if (environment.realWorld) 20f else handDepth.coerceIn(0.65f, 3.5f)
+        val edges = intArrayOf(
+            0,1, 1,2, 2,3, 3,4,
+            0,5, 5,6, 6,7, 7,8,
+            0,9, 9,10, 10,11, 11,12,
+            0,13, 13,14, 14,15, 15,16,
+            0,17, 17,18, 18,19, 19,20,
+            5,9, 9,13, 13,17, 5,17
+        )
+        quad.use()
+        glUniform1f(quad["uPad"], 0f)
+        glUniform1f(quad["uHover"], 0f)
+        glUniform1f(quad["uAlpha"], 1f)
+        glUniform1i(quad["uMode"], Shaders.SOLID)
+        val dir = FloatArray(3)
+        for (i in edges.indices step 2) {
+            val a = edges[i] * 2
+            val b = edges[i + 1] * 2
+            val ax = tips[a]; val ay = tips[a + 1]
+            val bx = tips[b]; val by = tips[b + 1]
+            val dx = bx - ax; val dy = by - ay
+            val length = hypot(dx, dy) * depth
+            if (length < depth * 0.003f) continue
+            toWorld((ax + bx) * 0.5f, (ay + by) * 0.5f, dir)
+            billboard(dir, depth)
+            Matrix.rotateM(model, 0, deg(atan2(dy, dx)), 0f, 0f, 1f)
+            glUniformMatrix4fv(quad["uModel"], 1, false, model, 0)
+            glUniform4f(quad["uColor"], 0.28f, 0.78f, 1f, 0.42f)
+            glUniform2f(quad["uSize"], length.coerceAtMost(depth * 0.22f), depth * 0.0065f)
+            glUniform1f(quad["uRadius"], depth * 0.003f)
+            drawUnit()
+        }
+        // Soft cyan joint caps make the outline read as a fitted hand cover.
+        for (i in 0 until 42 step 2) {
+            toWorld(tips[i], tips[i + 1], dir)
+            billboard(dir, depth)
+            glUniformMatrix4fv(quad["uModel"], 1, false, model, 0)
+            glUniform4f(quad["uColor"], 0.48f, 0.86f, 1f, 0.58f)
+            val joint = depth * if (i == 0) 0.014f else 0.010f
+            glUniform2f(quad["uSize"], joint, joint)
+            glUniform1f(quad["uRadius"], joint * 0.5f)
             drawUnit()
         }
     }
