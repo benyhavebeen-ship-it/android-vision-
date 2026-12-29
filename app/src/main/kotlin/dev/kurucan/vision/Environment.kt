@@ -50,16 +50,25 @@ class Environment(private val context: Context, private val drawQuad: () -> Unit
             try { Gl.texture(bitmap).also { customTex = it } } finally { bitmap.recycle() }
         }.getOrElse { android.util.Log.e("Vision", "Custom panorama unavailable", it); 0 }
     }
-    private val photoNames = listOf("kloppenheim_02_puresky", "golden_bay", "shanghai_bund", "abandoned_factory_canteen_01", "kloofendal_48d_partly_cloudy_puresky", "urban_street_01")
+    // Kind 6 remains the procedural anime study room. Real Poly Haven HDRIs start at kind 7.
+    private val photoNames = listOf(
+        "kloppenheim_02_puresky", "golden_bay", "shanghai_bund", "abandoned_factory_canteen_01",
+        "kloofendal_48d_partly_cloudy_puresky", "urban_street_01", null,
+        "poly_haven_studio", "studio_small_06", "studio_small_04", "ferndale_studio_01",
+        "modern_buildings", "autumn_park", "rainforest_trail", "venice_sunrise",
+        "sunset_forest", "fish_hoek_beach", "satara_night_no_lamps", "industrial_sunset",
+        "abandoned_tank_farm_05", "small_empty_room_3"
+    )
     private fun photoTexture(kind: Int): Int {
         if (kind !in photoNames.indices) return 0
+        val name = photoNames[kind] ?: return 0
         photoTextures[kind]?.let { return it }
         return runCatching {
-            context.assets.open("environments/${photoNames[kind]}.jpg").use { input ->
+            context.assets.open("environments/$name.jpg").use { input ->
                 val bitmap = BitmapFactory.decodeStream(input) ?: return 0
                 try { Gl.texture(bitmap) } finally { bitmap.recycle() }
             }.also { photoTextures[kind] = it }
-        }.getOrElse { android.util.Log.w("Vision", "Panorama ${photoNames[kind]} unavailable", it); 0 }
+        }.getOrElse { android.util.Log.w("Vision", "Panorama $name unavailable", it); 0 }
     }
     private val generator = Program(Shaders.SCREEN_V, Shaders.ENV_F)
     private val sky = Program(Shaders.SCREEN_V, Shaders.SKY_F)
