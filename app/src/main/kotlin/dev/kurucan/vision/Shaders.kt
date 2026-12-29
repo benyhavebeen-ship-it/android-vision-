@@ -171,7 +171,8 @@ void main(){
   vUv=vP/uSize+0.5;
   float theta=(vP.x/uSize.x)*uCurve;
   float radius=uSize.x/max(uCurve,0.001);
-  vec3 curved=vec3(sin(theta)*radius,vP.y,-radius*(1.0-cos(theta)));
+  // Positive local Z bends both screen edges toward the viewer (the intended cinema wrap).
+   vec3 curved=vec3(sin(theta)*radius,vP.y,radius*(1.0-cos(theta)));
   vec4 w=uModel*vec4(curved,1.0); vW=w.xyz-uEye;
   gl_Position=uViewProj*w;
 }"""
