@@ -48,7 +48,7 @@ class Scene(
     private val quadExternal = Program(Shaders.QUAD_V, Shaders.quadF(true))
     private val curvedExternal = Program(Shaders.CURVED_V, Shaders.quadF(true))
     private val unit = Gl.buffer(floatArrayOf(-.5f, -.5f, .5f, -.5f, -.5f, .5f, .5f, .5f))
-    val environment = Environment(::drawUnit)
+    val environment = Environment(context, ::drawUnit)
     private val text = TextPainter(context)
 
     private val home = Panel(dist = 2f)
@@ -244,7 +244,7 @@ class Scene(
     }
 
     private fun buildEnvironments() {
-        val names = listOf("بحيرة", "القمر", "الكثبان", "مجرة متحركة", "مدينة مستقبلية", "محيط استوائي", "العالم الحقيقي")
+        val names = listOf("سماء صافية", "شاطئ ذهبي", "مدينة ليلية", "قاعة داخلية", "سماء غائمة", "شارع حضري", "العالم الحقيقي")
         for (i in names.indices) {
             val x = if (i % 2 == 0) -0.33f else 0.33f
             val y = 0.34f - (i / 2) * 0.36f
@@ -263,6 +263,7 @@ class Scene(
             val selected = prefs.environment == i
             label(home, if (selected) "● ${names[i]}" else names[i], x, y - 0.115f, 0.034f, 650).apply { z = 0.01f; lift = 0.05f }
         }
+        label(home, "صور بانورامية حقيقية • Powered by Poly Haven", 0f, -0.69f, 0.027f, 500, 12f).z = 0.005f
         if (prefs.environment != Environment.CAMERA) return
         // Gradually turns the real world into the selected landscape.
         val y = -0.56f
