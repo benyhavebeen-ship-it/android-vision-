@@ -9,6 +9,7 @@ class PinchDetector(private val sink: Sink) {
         fun onHandLost()
     }
 
+    private var seen = false
     private var down = false
     private var closedFrames = 0
     private var openFrames = 0
@@ -17,6 +18,7 @@ class PinchDetector(private val sink: Sink) {
     /** Gap is thumb-to-index distance divided by palm size, so the thresholds adapt to hand size. */
     fun update(tips: FloatArray, gap: Float, depth: Float, palm: Float = 0f) {
         missing = 0
+        seen = true
         val normalizedGap = gap.coerceIn(0f, 1.5f)
         val closeness = ((RELEASE_GAP - normalizedGap) / (RELEASE_GAP - PINCH_GAP)).coerceIn(0f, 1f)
         sink.onHand(tips, closeness, depth, palm)
@@ -29,7 +31,6 @@ class PinchDetector(private val sink: Sink) {
                 sink.onPinchDown()
             }
         } else {
-            // Wider release threshold prevents flicker while the fingers are held together.
             openFrames = if (normalizedGap > RELEASE_GAP) openFrames + 1 else 0
             if (openFrames >= RELEASE_FRAMES) release()
         }
@@ -37,13 +38,14 @@ class PinchDetector(private val sink: Sink) {
 
     /** Brief tracking dropouts are tolerated; an active drag is never released on one bad frame. */
     fun lost() {
-        if (++missing >= if (down) 15 else 8) reset()
+        if (seen && ++missing >= if (down) 15 else 8) reset()
     }
 
     fun reset() {
         release()
-        if (missing != Int.MAX_VALUE) sink.onHandLost()
-        missing = Int.MAX_VALUE
+        if (seen) sink.onHandLost()
+        seen = false
+        missing = 0
         closedFrames = 0
         openFrames = 0
     }
