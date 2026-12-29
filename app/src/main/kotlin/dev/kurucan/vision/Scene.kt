@@ -337,7 +337,7 @@ class Scene(
     }
 
     private fun buildSettings() {
-        val rows = 11
+        val rows = 12
         val rowH = 0.118f
         val w = 1.36f
         home.add(Element(0f, 0f, w, rows * rowH + 0.08f, Shaders.GLASS).apply { radius = 0.09f; color = floatArrayOf(0f, 0f, 0f, 0f) })
@@ -379,6 +379,7 @@ class Scene(
         toggle("Wrist menu (turn your palm toward you)", prefs.wristMenu) { prefs.wristMenu = it }
         toggle("Record demo video (flat, 1080p)", prefs.demo) { prefs.demo = it }
         stepper("Volume", host.volume(0)) { host.volume(it) }
+        stepper("Screen dimming", "${prefs.screenDim}%") { prefs.screenDim += it * 10 }
         stepper("Eye distance (IPD)", "${prefs.ipdMm} mm") { prefs.ipdMm += it }
         stepper("Field of view", "${100 * 42 / prefs.lensMm}%") { prefs.lensMm -= it * 2 }
         stepper("Lens correction", "${prefs.distortion}%") { prefs.distortion += it * 10 }
@@ -1186,6 +1187,7 @@ class Scene(
             glUniform1i(program["uCamera"], if (environment.isCamera) 1 else 0)
             glUniform2f(program["uCamTan"], Environment.CAM_TAN_X, Environment.CAM_TAN_Y)
             glUniform1f(program["uFade"], environment.fade)
+            glUniform1f(program["uScreenDim"], 0f)
         }
         if (wallAlpha > 0.02f) drawWalls(viewProj)
         Gl.bind(0, environment.texture)
@@ -1222,6 +1224,7 @@ class Scene(
         glUniform1f(program["uRadius"], e.radius)
         if (curved) glUniform1f(program["uCurve"], e.curve)
         glUniform1f(program["uAlpha"], alpha)
+        glUniform1f(program["uScreenDim"], if (e.window != null) prefs.screenDim / 100f else 0f)
         glUniform1f(program["uHover"], e.hover)
         glUniform4fv(program["uColor"], 1, e.color, 0)
         val h = hit
