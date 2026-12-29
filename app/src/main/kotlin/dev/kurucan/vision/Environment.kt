@@ -125,6 +125,8 @@ class Environment(private val context: Context, private val drawQuad: () -> Unit
     }
 
     fun thumbnail(kind: Int): Int {
+        // Use the real photograph for HDRI choices; procedural previews remain for generated scenes.
+        photoTexture(kind).takeIf { it != 0 }?.let { return it }
         val t = Target(384, 240, mipmaps = true)
         t.bind()
         generator.use()
