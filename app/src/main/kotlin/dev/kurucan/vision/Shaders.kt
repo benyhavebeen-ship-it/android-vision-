@@ -197,7 +197,7 @@ ${if (external) "#extension GL_OES_EGL_image_external_essl3 : require" else ""}
 precision highp float;
 in vec2 vP; in vec2 vUv; in vec3 vW; out vec4 o;
 uniform int uMode; uniform vec2 uSize; uniform float uRadius, uAlpha, uHover, uParam, uPad, uFade;
-uniform vec4 uColor; uniform vec2 uHit; uniform mat4 uTexM; uniform float uScreenDim;
+uniform vec4 uColor; uniform vec2 uHit; uniform mat4 uTexM;
 uniform ${if (external) "samplerExternalOES" else "sampler2D"} uTex;
 uniform sampler2D uEnv; uniform int uCamera; uniform vec2 uCamTan; uniform mat4 uHeadInv;
 $EQUIRECT
@@ -233,7 +233,7 @@ void main(){
     float a = atan(vP.x,vP.y)/(2.0*PI); a = a<0.0?a+1.0:a;
     o = vec4(uColor.rgb, ring*(a<uParam?1.0:0.22)*uColor.a*uAlpha); return;
   }
-  if(uMode==$IMAGE){ vec4 t=image(vUv); ${if (external) "" else "if(t.a>0.001) t.rgb/=t.a;"} c = t*uColor; c.rgb *= 1.0-uScreenDim; }
+  if(uMode==$IMAGE){ vec4 t=image(vUv); ${if (external) "" else "if(t.a>0.001) t.rgb/=t.a;"} c = t*uColor; }
   if(uMode==$GLASS){
     vec3 g = blurred(vW)*uFade; float l = dot(g,vec3(0.3,0.59,0.11));
     g = mix(vec3(l),g,1.25)*0.72 + 0.085;
