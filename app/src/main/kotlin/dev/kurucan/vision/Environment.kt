@@ -1,6 +1,8 @@
 package dev.kurucan.vision
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.opengl.GLES30.*
 import android.opengl.GLUtils
 import kotlin.math.PI
@@ -10,7 +12,19 @@ import kotlin.math.atan2
 import kotlin.math.cos
 
 /** Background: procedural environments or the real world from the camera. Used only on the GL thread. */
-class Environment(private val drawQuad: () -> Unit) {
+class Environment(private val context: Context, private val drawQuad: () -> Unit) {
+    private val photoTextures = HashMap<Int, Int>()
+    private val photoNames = listOf("kloppenheim_02_puresky", "golden_bay", "shanghai_bund", "abandoned_factory_canteen_01", "kloofendal_48d_partly_cloudy_puresky", "urban_street_01")
+    private fun photoTexture(kind: Int): Int {
+        if (kind !in photoNames.indices) return 0
+        photoTextures[kind]?.let { return it }
+        return runCatching {
+            context.assets.open("environments/${photoNames[kind]}.jpg").use { input ->
+                val bitmap = BitmapFactory.decodeStream(input) ?: return 0
+                try { Gl.texture(bitmap) } finally { bitmap.recycle() }
+            }.also { photoTextures[kind] = it }
+        }.getOrElse { android.util.Log.w("Vision", "Panorama ${photoNames[kind]} unavailable", it); 0 }
+    }
     private val generator = Program(Shaders.SCREEN_V, Shaders.ENV_F)
     private val sky = Program(Shaders.SCREEN_V, Shaders.SKY_F)
     private var pano: Target? = null
@@ -59,7 +73,7 @@ class Environment(private val drawQuad: () -> Unit) {
     val realWorld get() = shown == CAMERA
     /** Without room scanning, the camera image is head-locked. */
     val isCamera get() = shown == CAMERA && roomPano == null
-    val texture get() = if (shown == CAMERA) roomPano?.tex ?: cameraTex else pano?.tex ?: 0
+    val texture get() = if (shown == CAMERA) roomPano?.tex ?: cameraTex else photoTexture(shown).takeIf { it != 0 } ?: pano?.tex ?: 0
 
     fun select(kind: Int) {
         wanted = kind
@@ -104,6 +118,7 @@ class Environment(private val drawQuad: () -> Unit) {
 
     /** Generates one tile of the environment; true when all are done. */
     private fun generate(kind: Int): Boolean {
+        if (photoTexture(kind) != 0) return true
         if (panoKind == kind) return true
         if (genKind != kind) {
             genKind = kind
