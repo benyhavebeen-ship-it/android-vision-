@@ -3,6 +3,7 @@ package dev.kurucan.vision
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.opengl.GLES30.*
 import android.opengl.GLUtils
 import kotlin.math.PI
@@ -14,6 +15,41 @@ import kotlin.math.cos
 /** Background: procedural environments or the real world from the camera. Used only on the GL thread. */
 class Environment(private val context: Context, private val drawQuad: () -> Unit) {
     private val photoTextures = HashMap<Int, Int>()
+    private val customPrefs = context.getSharedPreferences("vision", Context.MODE_PRIVATE)
+    private var customUri: Uri? = customPrefs.getString("custom_panorama_uri", null)?.let(Uri::parse)
+    private var customTex = 0
+    fun hasCustomPanorama(): Boolean = customUri != null
+    /** Called on the GL thread; URI access is retained across app restarts. */
+    fun setCustomPanorama(uri: Uri): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return false
+        val ratio = bounds.outWidth.toFloat() / bounds.outHeight.coerceAtLeast(1)
+        if (bounds.outWidth < 1024 || bounds.outHeight < 512 || ratio !in 1.7f..2.3f) return false
+        var sample = 1
+        while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > 4096) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return false
+        return try {
+            if (customTex != 0) Gl.delete(customTex)
+            customTex = Gl.texture(bitmap)
+            customUri = uri
+            customPrefs.edit().putString("custom_panorama_uri", uri.toString()).apply()
+            true
+        } finally { bitmap.recycle() }
+    }
+    private fun loadCustomPanorama(): Int {
+        if (customTex != 0) return customTex
+        val uri = customUri ?: return 0
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return 0
+            var sample = 1
+            while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > 4096) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return 0
+            try { Gl.texture(bitmap).also { customTex = it } } finally { bitmap.recycle() }
+        }.getOrElse { android.util.Log.e("Vision", "Custom panorama unavailable", it); 0 }
+    }
     private val photoNames = listOf("kloppenheim_02_puresky", "golden_bay", "shanghai_bund", "abandoned_factory_canteen_01", "kloofendal_48d_partly_cloudy_puresky", "urban_street_01")
     private fun photoTexture(kind: Int): Int {
         if (kind !in photoNames.indices) return 0
@@ -73,7 +109,7 @@ class Environment(private val context: Context, private val drawQuad: () -> Unit
     val realWorld get() = shown == CAMERA
     /** Without room scanning, the camera image is head-locked. */
     val isCamera get() = shown == CAMERA && roomPano == null
-    val texture get() = if (shown == CAMERA) roomPano?.tex ?: cameraTex else photoTexture(shown).takeIf { it != 0 } ?: pano?.tex ?: 0
+    val texture get() = if (shown == CAMERA) roomPano?.tex ?: cameraTex else if (shown == CUSTOM) loadCustomPanorama() else photoTexture(shown).takeIf { it != 0 } ?: pano?.tex ?: 0
 
     fun select(kind: Int) {
         wanted = kind
@@ -118,6 +154,7 @@ class Environment(private val context: Context, private val drawQuad: () -> Unit
 
     /** Generates one tile of the environment; true when all are done. */
     private fun generate(kind: Int): Boolean {
+        if (kind == CUSTOM) return loadCustomPanorama() != 0
         if (photoTexture(kind) != 0) return true
         if (panoKind == kind) return true
         if (genKind != kind) {
