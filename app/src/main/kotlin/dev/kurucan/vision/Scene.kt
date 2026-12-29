@@ -64,6 +64,7 @@ class Scene(
     private var palmSince = 0L
     /** Window in cinema mode and its previous placement (position, yaw, pitch, scale, distance, moved by user). */
     private var cinema: AppWindow? = null
+    private var cinemaAutoLandscape = false
     private var cinemaBack = FloatArray(8)
     /** Share of the real world turned into the virtual environment (percent). */
     private var immersion = 0
@@ -515,7 +516,7 @@ class Scene(
         // Curvature presets control the actual cylindrical geometry of the display.
         val curveY = h / 2 + 0.28f
         label(p, "انحناء الشاشة", -w / 2 + 0.05f, curveY, 0.032f, 600, 8f, align = -1f).z = 0.01f
-        val curves = listOf(Triple("مسطحة", 0f, -0.30f), Triple("خفيف", 0.55f, -0.15f), Triple("متوسط", 1.1f, 0f), Triple("قوي", 1.75f, 0.15f), Triple("محيطي", 2.65f, 0.30f))
+        val curves = listOf(Triple("مسطحة", 0f, -0.24f), Triple("خفيف", 0.30f, -0.08f), Triple("متوسط", 0.60f, 0.08f), Triple("سينمائي", 0.90f, 0.24f))
         curves.forEach { (name, angle, x) ->
             val selected = kotlin.math.abs(win.curvature - angle) < 0.08f
             p.add(Element(x, curveY, 0.14f, 0.085f, Shaders.SOLID).apply {
@@ -594,6 +595,12 @@ class Scene(
             return
         }
         exitCinema(true)
+        // Cinema mode should use a landscape virtual display, not merely stretch a portrait app surface.
+        cinemaAutoLandscape = !win.wide
+        if (cinemaAutoLandscape) {
+            win.flip(true)
+            buildWindow(win)
+        }
         val p = win.panel
         cinemaBack = floatArrayOf(
             p.targetPos[0], p.targetPos[1], p.targetPos[2], p.targetYaw, p.targetPitch, p.targetScale, win.distance,
@@ -613,6 +620,11 @@ class Scene(
         val win = cinema ?: return
         cinema = null
         environment.dim = 0f
+        if (cinemaAutoLandscape && !win.closed) {
+            win.flip(true)
+            buildWindow(win)
+        }
+        cinemaAutoLandscape = false
         if (!restore || win.closed) return
         val p = win.panel
         val s = cinemaBack
