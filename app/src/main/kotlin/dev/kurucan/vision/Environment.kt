@@ -15,6 +15,7 @@ import kotlin.math.cos
 /** Background: procedural environments or the real world from the camera. Used only on the GL thread. */
 class Environment(private val context: Context, private val drawQuad: () -> Unit) {
     private val photoTextures = HashMap<Int, Int>()
+    private val thumbnailTextures = HashMap<Int, Int>()
     private val customPrefs = context.getSharedPreferences("vision", Context.MODE_PRIVATE)
     private var customUri: Uri? = customPrefs.getString("custom_panorama_uri", null)?.let(Uri::parse)
     private var customTex = 0
@@ -122,11 +123,26 @@ class Environment(private val context: Context, private val drawQuad: () -> Unit
 
     fun select(kind: Int) {
         wanted = kind
+        // Keep only the currently requested full-resolution panorama resident; previews are separately downscaled.
+        val stale = photoTextures.keys.filter { it != kind }
+        stale.forEach { key -> photoTextures.remove(key)?.let(Gl::delete) }
     }
 
     fun thumbnail(kind: Int): Int {
-        // Use the real photograph for HDRI choices; procedural previews remain for generated scenes.
-        photoTexture(kind).takeIf { it != 0 }?.let { return it }
+        val name = photoNames.getOrNull(kind)
+        if (name != null) {
+            thumbnailTextures[kind]?.let { return it }
+            return runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.assets.open("environments/$name.jpg").use { BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > 512) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                val bitmap = context.assets.open("environments/$name.jpg").use { BitmapFactory.decodeStream(it, null, options) } ?: return 0
+                try { Gl.texture(bitmap).also { thumbnailTextures[kind] = it } } finally { bitmap.recycle() }
+            }.getOrElse { android.util.Log.w("Vision", "Panorama thumbnail $name unavailable", it); 0 }
+        }
+        // Procedural preview for the anime study room.
         val t = Target(384, 240, mipmaps = true)
         t.bind()
         generator.use()
