@@ -202,7 +202,7 @@ class ShellService(base: Context) : IShellService.Stub() {
     private companion object {
         const val TAG = "VisionShell"
         const val SHELL = "com.android.shell"
-        const val APP_FPS = 30f
+        const val APP_FPS = 60f
         val COMPONENT = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+/[A-Za-z0-9_.$]+")
 
         const val DISPLAY_FLAGS =
