@@ -905,13 +905,6 @@ class Scene(
     fun handAt(points: FloatArray, close: Float, depth: Float, palm: Float = 0f) {
         points.copyInto(tipTarget)
         closeness = close
-        // If an open palm faces the user for a moment, the wrist menu opens.
-        val now = SystemClock.uptimeMillis()
-        if (prefs.wristMenu && !scanning && !isDown && palm > 0.5f && close < 0.35f) {
-            if (palmSince == 0L) palmSince = now
-            else if (now - palmSince > 450 && !wrist.visible) openWrist()
-            if (wrist.visible) wristUntil = maxOf(wristUntil, now + 2500)
-        } else palmSince = 0L
         if (!handSeen) {
             handSeen = true
             handFresh = true
