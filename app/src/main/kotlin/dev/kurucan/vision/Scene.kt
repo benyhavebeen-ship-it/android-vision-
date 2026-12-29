@@ -260,7 +260,7 @@ class Scene(
     }
 
     private fun buildEnvironments() {
-        val names = listOf("سماء صافية", "شاطئ ذهبي", "مدينة ليلية", "قاعة داخلية", "سماء غائمة", "شارع حضري", "العالم الحقيقي")
+        val names = listOf("سماء صافية", "شاطئ ذهبي", "مدينة ليلية", "قاعة داخلية", "سماء غائمة", "شارع حضري", "غرفة مذاكرة أنمي", "العالم الحقيقي")
         for (i in names.indices) {
             val x = if (i % 2 == 0) -0.33f else 0.33f
             val y = 0.34f - (i / 2) * 0.36f
@@ -269,9 +269,10 @@ class Scene(
             card.radius = 0.06f
             card.lift = 0.05f
             card.onClick = {
-                prefs.environment = i
-                environment.select(i)
-                if (i != Environment.CAMERA) { immersion = 0; environment.immersion = 0f }
+                val selectedKind = if (i == 7) Environment.CAMERA else i
+                prefs.environment = selectedKind
+                environment.select(selectedKind)
+                if (selectedKind != Environment.CAMERA) { immersion = 0; environment.immersion = 0f }
                 host.settingsChanged()
                 buildHome()
             }
