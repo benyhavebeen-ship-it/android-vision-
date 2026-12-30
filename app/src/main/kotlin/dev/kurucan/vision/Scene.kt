@@ -861,15 +861,15 @@ class Scene(
         for (i in 0 until 42 step 2) {
             val dx = tipTarget[i] - tips[i]
             val dy = tipTarget[i + 1] - tips[i + 1]
-            // Adaptive low-pass filter: stable when the hand is still, responsive during a quick move.
+            // Adaptive low-pass filtering: suppress camera jitter at rest, but open the
+            // filter quickly when the hand moves so the pointer does not feel delayed.
             val frameDt = dt.coerceIn(1f / 120f, 1f / 20f)
             val speed = hypot(dx, dy) / frameDt
-            // Stronger damping for tiny tracking noise, with a faster cutoff as the hand moves.
-            // This keeps the cursor calm at rest without making quick gestures feel delayed.
-            val cutoff = 10.5f + 0.12f * speed.coerceAtMost(260f)
+            val cutoff = 8f + 0.18f * speed.coerceAtMost(220f)
             val k = 1f - exp(-frameDt * cutoff)
-            val stepX = if (kotlin.math.abs(dx) < 0.00045f) 0f else dx * k
-            val stepY = if (kotlin.math.abs(dy) < 0.00045f) 0f else dy * k
+            val maxStep = frameDt * 3.2f
+            val stepX = if (kotlin.math.abs(dx) < 0.00035f) 0f else (dx * k).coerceIn(-maxStep, maxStep)
+            val stepY = if (kotlin.math.abs(dy) < 0.00035f) 0f else (dy * k).coerceIn(-maxStep, maxStep)
             tips[i] += stepX
             tips[i + 1] += stepY
         }
