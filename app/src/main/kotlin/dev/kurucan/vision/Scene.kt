@@ -1292,8 +1292,8 @@ void main(){
             val sides=8
             for(k in 0 until sides){
                 val t0=(2.0*PI*k/sides).toFloat(); val t1=(2.0*PI*(k+1)/sides).toFloat()
-                val n0=norm(add(floatArrayOf(0f,0f,0f),add(u,v*cos(t0),sin(t0)),1f))
-                val n1=norm(add(floatArrayOf(0f,0f,0f),add(u,v*cos(t1),sin(t1)),1f))
+                val n0=norm(floatArrayOf(u[0]*cos(t0)+v[0]*sin(t0),u[1]*cos(t0)+v[1]*sin(t0),u[2]*cos(t0)+v[2]*sin(t0)))
+                val n1=norm(floatArrayOf(u[0]*cos(t1)+v[0]*sin(t1),u[1]*cos(t1)+v[1]*sin(t1),u[2]*cos(t1)+v[2]*sin(t1)))
                 val a0=add(a,n0,radius); val a1=add(a,n1,radius)
                 val b0=add(b,n0,radius); val b1=add(b,n1,radius)
                 emit(a0,n0);emit(b0,n0);emit(b1,n1)
