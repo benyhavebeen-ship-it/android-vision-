@@ -72,6 +72,19 @@ class Scene(
     private var scanShown = -1
     private var toastText = ""
     private val wallProgram = Program(Shaders.WALL_V, Shaders.WALL_F)
+    private val hand3dProgram = Program(
+        """#version 300 es
+in vec3 aPos; in vec3 aNormal; uniform mat4 uViewProj; out vec3 vNormal;
+void main(){ vNormal=aNormal; gl_Position=uViewProj*vec4(aPos,1.0); }""",
+        """#version 300 es
+precision highp float; in vec3 vNormal; out vec4 o;
+void main(){
+  vec3 n=normalize(vNormal);
+  float light=0.48+0.52*max(dot(n,normalize(vec3(-0.35,0.65,0.7))),0.0);
+  o=vec4(vec3(0.12,0.48,0.95)*light,0.48);
+}"""
+    )
+    private val hand3dBuffer = Gl.buffer(FloatArray(0))
     private var wallAlpha = 0f
     private var toastUntil = 0L
     private var apps: List<AppEntry> = emptyList()
@@ -1195,6 +1208,7 @@ class Scene(
         if (wallAlpha > 0.02f) drawWalls(viewProj)
         Gl.bind(0, environment.texture)
         for (panel in panels().asReversed()) for (e in panel.elements) drawElement(panel, e)
+        drawHandModel(viewProj)
         drawHandCover()
         drawPointer()
     }
@@ -1246,6 +1260,79 @@ class Scene(
             Gl.bind(1, e.front)
             drawUnit()
         }
+    }
+
+
+    /** A translucent, genuinely volumetric glove reconstructed from the 21 live hand landmarks. */
+    private fun drawHandModel(viewProj: FloatArray) {
+        if (!handSeen) return
+        val depth = if (environment.realWorld) 20f else handDepth.coerceIn(0.65f, 3.5f)
+        val points = Array(21) { i ->
+            val d = FloatArray(3)
+            toWorld(tips[i * 2], tips[i * 2 + 1], d)
+            floatArrayOf(eye[0] + d[0] * depth, eye[1] + d[1] * depth, eye[2] + d[2] * depth)
+        }
+        val vertices = ArrayList<Float>(12000)
+        fun emit(p: FloatArray, n: FloatArray) {
+            vertices.add(p[0]); vertices.add(p[1]); vertices.add(p[2])
+            vertices.add(n[0]); vertices.add(n[1]); vertices.add(n[2])
+        }
+        fun sub(a: FloatArray,b: FloatArray)=floatArrayOf(a[0]-b[0],a[1]-b[1],a[2]-b[2])
+        fun cross(a: FloatArray,b: FloatArray)=floatArrayOf(a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+        fun norm(a: FloatArray): FloatArray {
+            val l=hypot(hypot(a[0],a[1]),a[2]).coerceAtLeast(0.00001f)
+            return floatArrayOf(a[0]/l,a[1]/l,a[2]/l)
+        }
+        fun add(a: FloatArray,b: FloatArray,s: Float)=floatArrayOf(a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s)
+        fun tube(a: FloatArray,b: FloatArray,radius: Float) {
+            val axis=norm(sub(b,a))
+            var u=norm(cross(axis,floatArrayOf(0f,0f,1f)))
+            if (hypot(hypot(u[0],u[1]),u[2])<0.1f) u=floatArrayOf(1f,0f,0f)
+            val v=norm(cross(axis,u))
+            val sides=8
+            for(k in 0 until sides){
+                val t0=(2.0*PI*k/sides).toFloat(); val t1=(2.0*PI*(k+1)/sides).toFloat()
+                val n0=norm(add(floatArrayOf(0f,0f,0f),add(u,v*cos(t0),sin(t0)),1f))
+                val n1=norm(add(floatArrayOf(0f,0f,0f),add(u,v*cos(t1),sin(t1)),1f))
+                val a0=add(a,n0,radius); val a1=add(a,n1,radius)
+                val b0=add(b,n0,radius); val b1=add(b,n1,radius)
+                emit(a0,n0);emit(b0,n0);emit(b1,n1)
+                emit(a0,n0);emit(b1,n1);emit(a1,n1)
+            }
+        }
+        fun sphere(center: FloatArray,r: Float) {
+            val rings=5; val sides=8
+            for(y in 0 until rings) for(x in 0 until sides) {
+                fun point(yy:Int,xx:Int): Pair<FloatArray,FloatArray> {
+                    val lat=(-PI/2.0+PI*(yy.toDouble()/rings)).toFloat()
+                    val lon=(2.0*PI*xx/sides).toFloat()
+                    val n=floatArrayOf(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon))
+                    return add(center,n,r) to n
+                }
+                val p0=point(y,x);val p1=point(y,x+1);val p2=point(y+1,x);val p3=point(y+1,x+1)
+                emit(p0.first,p0.second);emit(p2.first,p2.second);emit(p3.first,p3.second)
+                emit(p0.first,p0.second);emit(p3.first,p3.second);emit(p1.first,p1.second)
+            }
+        }
+        val edges=intArrayOf(0,1,1,2,2,3,3,4,0,5,5,6,6,7,7,8,0,9,9,10,10,11,11,12,
+            0,13,13,14,14,15,15,16,0,17,17,18,18,19,19,20,5,9,9,13,13,17,5,17)
+        val radius=depth*0.008f
+        for(i in edges.indices step 2) {
+            val a=edges[i];val b=edges[i+1]
+            val fingerRadius=if(a==0||b==0||a==5||b==5||a==9||b==9||a==13||b==13||a==17||b==17) radius*1.55f else radius
+            tube(points[a],points[b],fingerRadius)
+        }
+        for(i in 0 until 21) sphere(points[i],if(i==0||i==5||i==9||i==13||i==17) radius*1.65f else radius*1.12f)
+        val data=FloatArray(vertices.size){vertices[it]}
+        hand3dProgram.use()
+        glUniformMatrix4fv(hand3dProgram["uViewProj"],1,false,viewProj,0)
+        glBindBuffer(GL_ARRAY_BUFFER,hand3dBuffer)
+        glBufferData(GL_ARRAY_BUFFER,data.size*4,Gl.floats(data),GL_DYNAMIC_DRAW)
+        glEnableVertexAttribArray(0);glEnableVertexAttribArray(1)
+        glVertexAttribPointer(0,3,GL_FLOAT,false,24,0)
+        glVertexAttribPointer(1,3,GL_FLOAT,false,24,12)
+        glDrawArrays(GL_TRIANGLES,0,data.size/6)
+        glDisableVertexAttribArray(1)
     }
 
     /**
